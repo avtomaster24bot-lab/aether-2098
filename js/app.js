@@ -31,7 +31,7 @@ const state = {
   currentIndex: -1,
   currentTrack: null,
   loopProject: true,
-  activeVolumeByAlbum: {},
+  collapsedVolumes: new Set(),
   searchQuery: "",
 };
 
@@ -245,8 +245,8 @@ function playTrackById(trackId, customQueue = null) {
   if (project) applyTheme(project.accent_color, project.secondary_color);
 
   // Automatically switch active Volume tab if playback crossed into another Volume!
-  if (album && track.volume_id && state.activeVolumeByAlbum[album.id] !== track.volume_id) {
-    state.activeVolumeByAlbum[album.id] = track.volume_id;
+  if (album && track.volume_id && state.collapsedVolumes.has(track.volume_id)) {
+    state.collapsedVolumes.delete(track.volume_id);
     const hash = (location.hash || "").replace(/^#/, "");
     if (hash.startsWith("project/") || hash.startsWith("album/") || hash.startsWith("track/")) {
       renderCurrentRoute();
@@ -284,18 +284,32 @@ function playTrackById(trackId, customQueue = null) {
   document.getElementById("playerCover").innerHTML = cover
     ? `<img src="${esc(cover)}" alt="" />`
     : `<span class="cover-glyph">◈</span>`;
-  document.getElementById("playerDownloadBtn").textContent = `⬇ Скачать · ${track.price_label || "500 ₸"}`;
+  document.getElementById("playerDownloadBtn").textContent = `⬇ Скачать · ${track.price_label || "3$"}`;
 
   syncFavBadge();
   sendTrackEvent(track.id, "play").then((r) => {
     if (r?.plays_count) track.plays_count = r.plays_count;
   });
 
-  // Highlight active row
+  syncPlayingHighlights();
+}
+
+function syncPlayingHighlights() {
+  const cur = state.currentTrack;
   document.querySelectorAll(".track-row").forEach((r) => {
-    r.classList.toggle("playing", r.dataset.trackId === track.id);
+    const on = Boolean(cur && r.dataset.trackId === cur.id);
+    r.classList.toggle("playing", on);
     const btn = r.querySelector(".track-play-btn");
-    if (btn) btn.textContent = r.dataset.trackId === track.id ? "⏸" : "▶";
+    if (btn) btn.textContent = on && !audioEl.paused ? "⏸" : "▶";
+  });
+  document.querySelectorAll("[data-vol-section]").forEach((s) => {
+    const on = Boolean(cur && cur.volume_id && s.dataset.volSection === cur.volume_id);
+    s.classList.toggle("now-playing", on);
+    const title = s.querySelector(".vol-section-title");
+    if (title) {
+      const base = title.textContent.replace(/^🔊 /, "");
+      title.textContent = (on ? "🔊 " : "") + base;
+    }
   });
 }
 
@@ -337,8 +351,8 @@ function playPrev() {
   playTrackById(state.queue[prev].id, state.queue);
 }
 
-audioEl.addEventListener("play", () => { document.getElementById("playPauseBtn").textContent = "⏸"; });
-audioEl.addEventListener("pause", () => { document.getElementById("playPauseBtn").textContent = "▶"; });
+audioEl.addEventListener("play", () => { document.getElementById("playPauseBtn").textContent = "⏸"; syncPlayingHighlights(); });
+audioEl.addEventListener("pause", () => { document.getElementById("playPauseBtn").textContent = "▶"; syncPlayingHighlights(); });
 audioEl.addEventListener("ended", () => playNext(true));
 audioEl.addEventListener("timeupdate", () => {
   const cur = audioEl.currentTime || 0;
@@ -495,7 +509,7 @@ document.getElementById("reqModalClose").addEventListener("click", () => documen
 document.getElementById("requestModal").addEventListener("click", (e) => { if (e.target.id === "requestModal") document.getElementById("requestModal").classList.add("hidden"); });
 document.getElementById("playerDownloadBtn").addEventListener("click", () => {
   if (!state.currentTrack) { showToast("Сначала выберите трек"); return; }
-  openRequestModal({ type: "download_track", itemId: state.currentTrack.id, title: `Трек: ${state.currentTrack.title}`, listedPrice: state.currentTrack.price_label || "500 ₸", allowCustomPrice: true });
+  openRequestModal({ type: "download_track", itemId: state.currentTrack.id, title: `Трек: ${state.currentTrack.title}`, listedPrice: state.currentTrack.price_label || "3$", allowCustomPrice: true });
 });
 
 document.getElementById("requestForm").addEventListener("submit", async (e) => {
@@ -559,7 +573,7 @@ function renderTrackRow(tr) {
         <button class="icon-btn fav-btn ${isFav ? "active" : ""}" data-fav-id="${tr.id}" title="В избранное">${isFav ? "♥" : "♡"}</button>
         ${tr.lyrics || tr.description ? `<button class="icon-btn" data-lyrics-id="${tr.id}" title="Текст и история">📜</button>` : ""}
         <button class="icon-btn" data-share-id="${tr.id}" title="Скопировать ссылку на трек">🔗</button>
-        <button class="dl-price-btn" data-dl-id="${tr.id}">⬇ Скачать · ${esc(tr.price_label || "500 ₸")}</button>
+        <button class="dl-price-btn" data-dl-id="${tr.id}">⬇ Скачать · ${esc(tr.price_label || "3$")}</button>
       </div>
     </div>
   `;
@@ -582,7 +596,7 @@ function bindTrackRowEvents(container, customQueue = null) {
   container.querySelectorAll("[data-dl-id]").forEach((b) => b.addEventListener("click", () => {
     const tr = state.tracks.find((x) => x.id === b.dataset.dlId);
     if (!tr) return;
-    openRequestModal({ type: "download_track", itemId: tr.id, title: `Трек: ${tr.title}`, listedPrice: tr.price_label || "500 ₸", allowCustomPrice: true });
+    openRequestModal({ type: "download_track", itemId: tr.id, title: `Трек: ${tr.title}`, listedPrice: tr.price_label || "3$", allowCustomPrice: true });
   }));
 }
 
@@ -685,7 +699,8 @@ function renderHome() {
   bindTrackRowEvents(mainShell);
 }
 
-// Render single album inline inside project OR standalone
+// Render single album inline inside project OR standalone.
+// Projects with volumes: each volume is a stacked section with its own tracklist directly underneath its header.
 function renderAlbumContent(project, album, showBreadcrumb) {
   const volumes = state.volumes
     .filter((v) => v.album_id === album.id)
@@ -693,91 +708,135 @@ function renderAlbumContent(project, album, showBreadcrumb) {
   const allAlbumTracks = state.tracks
     .filter((t) => t.album_id === album.id)
     .sort((a, b) => (a.track_number - b.track_number) || a.created_at.localeCompare(b.created_at));
-
-  let activeVolId = null;
-  let visibleTracks = allAlbumTracks;
-  if (album.use_volumes && volumes.length > 0) {
-    activeVolId = state.activeVolumeByAlbum[album.id] || volumes[0].id;
-    visibleTracks = allAlbumTracks.filter((t) => t.volume_id === activeVolId);
-  }
-  const activeVol = volumes.find((v) => v.id === activeVolId);
+  const hasVolumes = Boolean(album.use_volumes && volumes.length > 0);
   const projectQueue = project ? buildProjectQueue(project.id) : allAlbumTracks.filter((t) => t.audio_url || t.video_url);
+  const plural = (n) => (n % 10 === 1 && n % 100 !== 11) ? "трек" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "трека" : "треков";
 
-  mainShell.innerHTML = `
-    <div class="breadcrumb">
-      <a href="#home">← Все проекты</a>
-      ${showBreadcrumb && project ? `<span>/</span> <a href="#project/${esc(project.slug)}">${esc(project.title)}</a>` : ""}
-      <span>/</span> <span>${esc(showBreadcrumb ? album.title : (project?.title || album.title))}</span>
-    </div>
+  const volSection = (v, tracks, idxLabel) => {
+    const collapsed = state.collapsedVolumes.has(v.id);
+    const isPlaying = Boolean(state.currentTrack && tracks.some((t) => t.id === state.currentTrack.id));
+    const playable = tracks.filter((t) => t.audio_url || t.video_url);
+    return [
+      '<section class="vol-section ' + (collapsed ? "collapsed " : "") + (isPlaying ? "now-playing" : "") + '" data-vol-section="' + v.id + '" id="vol-' + v.id + '">',
+      '  <div class="vol-section-head">',
+      '    <button type="button" class="vol-section-toggle" data-vol-toggle="' + v.id + '" aria-expanded="' + (!collapsed) + '" title="Свернуть / развернуть список треков">',
+      '      <span class="vol-chevron">' + (collapsed ? "▸" : "▾") + '</span>',
+      '      <span class="vol-num">' + esc(idxLabel) + '</span>',
+      '      <span class="vol-section-titles">',
+      '        <span class="vol-section-title">' + (isPlaying ? "🔊 " : "") + esc(v.title) + '</span>',
+      '        <span class="vol-section-meta">' + tracks.length + ' ' + plural(tracks.length) + (v.price_label ? " · " + esc(v.price_label) : "") + '</span>',
+      '      </span>',
+      '    </button>',
+      '    <div class="vol-section-actions">',
+      playable.length ? '      <button type="button" class="btn-neon btn-sm btn-primary" data-vol-play="' + v.id + '">▶ Слушать том</button>' : '',
+      (v.price_label && v.id !== "__loose__") ? '      <button type="button" class="btn-neon btn-sm btn-ghost" data-vol-buy="' + v.id + '">📚 Купить том · ' + esc(v.price_label) + '</button>' : '',
+      '    </div>',
+      '  </div>',
+      '  <div class="vol-section-body' + (collapsed ? " hidden" : "") + '">',
+      v.description ? '    <p class="vol-section-desc">' + esc(v.description) + '</p>' : '',
+      '    <div class="tracklist">',
+      tracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">В этом томе пока нет треков</div>',
+      '    </div>',
+      '  </div>',
+      '</section>',
+    ].join("\n");
+  };
 
-    <section class="hero-card" style="padding:28px;">
-      <div class="hero-kicker">${esc(project?.badge_text || album.genre || "ПРОЕКТ")} ${album.frequency_tag ? `· ${esc(album.frequency_tag)}` : ""}</div>
-      <h1 class="hero-title">${esc(showBreadcrumb ? album.title : (project?.title || album.title))}</h1>
-      <p class="hero-sub">${esc(showBreadcrumb ? album.description : (project?.description || album.description))}</p>
-      <div class="hero-actions">
-        <button class="btn-neon btn-primary" id="playProjectAllBtn">▶ Слушать всё подряд (${projectQueue.length})</button>
-        <button class="btn-neon btn-ghost" id="buyFullAlbumBtn">💿 Купить альбом · ${esc(album.price_label || "4 900 ₸")}</button>
-        ${album.allow_custom_price !== false ? `<button class="btn-neon btn-ghost" id="offerPriceAlbumBtn">💬 Предложить свою цену</button>` : ""}
-        ${project?.external_url ? `<a href="${esc(project.external_url)}" target="_blank" rel="noopener" class="btn-neon btn-gold-link">🌐 ${esc(project.external_url_label || "Открыть сайт проекта")} ↗</a>` : ""}
-      </div>
-    </section>
+  let bodyHtml = "";
+  if (hasVolumes) {
+    const volIds = new Set(volumes.map((v) => v.id));
+    const loose = allAlbumTracks.filter((t) => !t.volume_id || !volIds.has(t.volume_id));
+    bodyHtml = [
+      '<div class="sec-head" style="margin-bottom:12px;">',
+      '  <div>',
+      '    <h2 class="sec-title">ТОМА (' + volumes.length + ') · СПИСОК ПОД КАЖДЫМ ТОМОМ</h2>',
+      '    <p class="sec-sub">Под каждым томом — его список треков. Включите любой трек — плеер сам пройдёт по всем томам до конца проекта</p>',
+      '  </div>',
+      '  <div style="display:flex;gap:8px;flex-wrap:wrap;">',
+      '    <button class="btn-neon btn-sm btn-ghost" id="expandAllVolsBtn">▾ Развернуть все</button>',
+      '    <button class="btn-neon btn-sm btn-ghost" id="collapseAllVolsBtn">▸ Свернуть все</button>',
+      '  </div>',
+      '</div>',
+      '<div class="vol-sections">',
+      volumes.map((v) => volSection(v, allAlbumTracks.filter((t) => t.volume_id === v.id), v.volume_number)).join(""),
+      loose.length ? volSection({ id: "__loose__", title: "Другие треки альбома", price_label: "", description: "" }, loose, "•") : "",
+      '</div>',
+    ].join("\n");
+  } else {
+    bodyHtml = [
+      '<div class="sec-head" style="margin-bottom:12px;">',
+      '  <div>',
+      '    <h2 class="sec-title">ВСЕ ТРЕКИ ПРОЕКТА (' + allAlbumTracks.length + ')</h2>',
+      '    <p class="sec-sub">Автоматическое непрерывное воспроизведение один за другим</p>',
+      '  </div>',
+      '</div>',
+      '<div class="tracklist">',
+      allAlbumTracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">В этом разделе пока нет треков</div>',
+      '</div>',
+    ].join("\n");
+  }
 
-    ${album.use_volumes && volumes.length ? `
-      <div class="sec-head" style="margin-bottom:8px;">
-        <div>
-          <h2 class="sec-title">ТОМА (${volumes.length}) · СКВОЗНОЕ ВОСПРОИЗВЕДЕНИЕ</h2>
-          <p class="sec-sub">Включите любой трек — плеер сам пройдёт по всем томам до конца проекта</p>
-        </div>
-        ${activeVol ? `<button class="btn-neon btn-sm btn-ghost" id="buyActiveVolBtn">📚 Купить ${esc(activeVol.title)} · ${esc(activeVol.price_label || "1 900 ₸")}</button>` : ""}
-      </div>
-      <div class="volumes-bar">
-        ${volumes.map((v) => {
-          const cnt = allAlbumTracks.filter((t) => t.volume_id === v.id).length;
-          const isVolPlaying = state.currentTrack && state.currentTrack.volume_id === v.id;
-          return `
-            <button class="vol-tab ${v.id === activeVolId ? "active" : ""}" data-vol-id="${v.id}">
-              <div class="vol-tab-title">${isVolPlaying ? "🔊 " : ""}${esc(v.title)}</div>
-              <div class="vol-tab-meta">Треков: ${cnt} · ${esc(v.price_label || "")}</div>
-            </button>
-          `;
-        }).join("")}
-      </div>
-      ${activeVol?.description ? `<p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px;">${esc(activeVol.description)}</p>` : ""}
-    ` : `
-      <div class="sec-head" style="margin-bottom:12px;">
-        <div>
-          <h2 class="sec-title">ВСЕ ТРЕКИ ПРОЕКТА (${visibleTracks.length})</h2>
-          <p class="sec-sub">Автоматическое непрерывное воспроизведение один за другим</p>
-        </div>
-      </div>
-    `}
+  mainShell.innerHTML = [
+    '<div class="breadcrumb">',
+    '  <a href="#home">← Все проекты</a>',
+    (showBreadcrumb && project) ? '  <span>/</span> <a href="#project/' + esc(project.slug) + '">' + esc(project.title) + '</a>' : '',
+    '  <span>/</span> <span>' + esc(showBreadcrumb ? album.title : (project?.title || album.title)) + '</span>',
+    '</div>',
+    '<section class="hero-card" style="padding:28px;">',
+    '  <div class="hero-kicker">' + esc(project?.badge_text || album.genre || "ПРОЕКТ") + (album.frequency_tag ? " · " + esc(album.frequency_tag) : "") + '</div>',
+    '  <h1 class="hero-title">' + esc(showBreadcrumb ? album.title : (project?.title || album.title)) + '</h1>',
+    '  <p class="hero-sub">' + esc(showBreadcrumb ? album.description : (project?.description || album.description)) + '</p>',
+    '  <div class="hero-actions">',
+    '    <button class="btn-neon btn-primary" id="playProjectAllBtn">▶ Слушать всё подряд (' + projectQueue.length + ')</button>',
+    '    <button class="btn-neon btn-ghost" id="buyFullAlbumBtn">💿 Купить альбом · ' + esc(album.price_label || "30$") + '</button>',
+    album.allow_custom_price !== false ? '    <button class="btn-neon btn-ghost" id="offerPriceAlbumBtn">💬 Предложить свою цену</button>' : '',
+    project?.external_url ? '    <a href="' + esc(project.external_url) + '" target="_blank" rel="noopener" class="btn-neon btn-gold-link">🌐 ' + esc(project.external_url_label || "Открыть сайт проекта") + ' ↗</a>' : '',
+    '  </div>',
+    '</section>',
+    bodyHtml,
+  ].join("\n");
 
-    <div class="tracklist">
-      ${visibleTracks.map((t) => renderTrackRow(t)).join("") || `<div class="empty-state">В этом разделе пока нет треков</div>`}
-    </div>
-  `;
-
-  mainShell.querySelectorAll(".vol-tab").forEach((b) => b.addEventListener("click", () => {
-    state.activeVolumeByAlbum[album.id] = b.dataset.volId;
-    renderAlbumContent(project, album, showBreadcrumb);
+  const rerender = () => renderAlbumContent(project, album, showBreadcrumb);
+  mainShell.querySelectorAll("[data-vol-toggle]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.volToggle;
+    if (state.collapsedVolumes.has(id)) state.collapsedVolumes.delete(id);
+    else state.collapsedVolumes.add(id);
+    rerender();
+  }));
+  mainShell.querySelector("#expandAllVolsBtn")?.addEventListener("click", () => {
+    volumes.forEach((v) => state.collapsedVolumes.delete(v.id));
+    state.collapsedVolumes.delete("__loose__");
+    rerender();
+  });
+  mainShell.querySelector("#collapseAllVolsBtn")?.addEventListener("click", () => {
+    volumes.forEach((v) => state.collapsedVolumes.add(v.id));
+    state.collapsedVolumes.add("__loose__");
+    rerender();
+  });
+  mainShell.querySelectorAll("[data-vol-play]").forEach((b) => b.addEventListener("click", () => {
+    const vid = b.dataset.volPlay;
+    const first = allAlbumTracks.find((t) => (t.audio_url || t.video_url) && (vid === "__loose__" ? !t.volume_id : t.volume_id === vid));
+    if (first) playTrackById(first.id, projectQueue);
+    else showToast("В этом томе пока нет загруженных MP3", true);
+  }));
+  mainShell.querySelectorAll("[data-vol-buy]").forEach((b) => b.addEventListener("click", () => {
+    const v = volumes.find((x) => x.id === b.dataset.volBuy);
+    if (!v) return;
+    openRequestModal({ type: "buy_volume", itemId: v.id, title: album.title + " — " + v.title, listedPrice: v.price_label || "", allowCustomPrice: true });
   }));
   mainShell.querySelector("#playProjectAllBtn")?.addEventListener("click", () => {
-    const firstVisiblePlayable = visibleTracks.find((t) => t.audio_url || t.video_url) || projectQueue[0];
-    if (firstVisiblePlayable) playTrackById(firstVisiblePlayable.id, projectQueue);
+    if (projectQueue.length) playTrackById(projectQueue[0].id, projectQueue);
     else showToast("В этом проекте пока нет загруженных MP3", true);
   });
   mainShell.querySelector("#buyFullAlbumBtn")?.addEventListener("click", () => {
-    openRequestModal({ type: "buy_album", itemId: album.id, title: `Альбом: ${album.title}`, listedPrice: album.price_label || "4 900 ₸", allowCustomPrice: album.allow_custom_price !== false });
+    openRequestModal({ type: "buy_album", itemId: album.id, title: "Альбом: " + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: album.allow_custom_price !== false });
   });
   mainShell.querySelector("#offerPriceAlbumBtn")?.addEventListener("click", () => {
-    openRequestModal({ type: "custom_price", itemId: album.id, title: `Альбом: ${album.title}`, listedPrice: album.price_label || "4 900 ₸", allowCustomPrice: true, defaultCustomPrice: true });
-  });
-  mainShell.querySelector("#buyActiveVolBtn")?.addEventListener("click", () => {
-    if (!activeVol) return;
-    openRequestModal({ type: "buy_volume", itemId: activeVol.id, title: `${album.title} — ${activeVol.title}`, listedPrice: activeVol.price_label || "1 900 ₸", allowCustomPrice: true });
+    openRequestModal({ type: "custom_price", itemId: album.id, title: "Альбом: " + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: true, defaultCustomPrice: true });
   });
 
   bindTrackRowEvents(mainShell, projectQueue);
+  syncPlayingHighlights();
 }
 
 function renderProject(slug) {
@@ -833,7 +892,7 @@ function renderProject(slug) {
             </div>
             <div class="card-footer">
               <a href="#album/${a.id}" class="btn-neon btn-sm btn-primary" style="flex:1;">Открыть</a>
-              <button class="btn-neon btn-sm btn-ghost buy-alb-btn" data-id="${a.id}">Купить · ${esc(a.price_label || "4 900 ₸")}</button>
+              <button class="btn-neon btn-sm btn-ghost buy-alb-btn" data-id="${a.id}">Купить · ${esc(a.price_label || "30$")}</button>
             </div>
           </div>
         `;
@@ -847,7 +906,7 @@ function renderProject(slug) {
   mainShell.querySelectorAll(".buy-alb-btn").forEach((b) => b.addEventListener("click", () => {
     const a = albums.find((x) => x.id === b.dataset.id);
     if (!a) return;
-    openRequestModal({ type: "buy_album", itemId: a.id, title: `Альбом: ${a.title}`, listedPrice: a.price_label || "4 900 ₸", allowCustomPrice: a.allow_custom_price !== false });
+    openRequestModal({ type: "buy_album", itemId: a.id, title: `Альбом: ${a.title}`, listedPrice: a.price_label || "30$", allowCustomPrice: a.allow_custom_price !== false });
   }));
 }
 
@@ -952,7 +1011,7 @@ function renderCurrentRoute() {
     setActiveNav("home");
     const tr = state.tracks.find((x) => x.id === param);
     if (tr) {
-      if (tr.volume_id) state.activeVolumeByAlbum[tr.album_id] = tr.volume_id;
+      if (tr.volume_id) state.collapsedVolumes.delete(tr.volume_id);
       const alb = state.albums.find((a) => a.id === tr.album_id);
       const proj = alb ? state.projects.find((p) => p.id === alb.project_id) : null;
       if (proj) renderProject(proj.slug);

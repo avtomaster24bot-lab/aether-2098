@@ -161,6 +161,7 @@ export class AetherAdmin {
         <div class="admin-tabs">
           <button class="admin-tab ${this.tab === "projects" ? "active" : ""}" data-tab="projects">🌌 Проекты (${this.data.projects.length})</button>
           <button class="admin-tab ${this.tab === "albums" ? "active" : ""}" data-tab="albums">💿 Альбомы и Тома (${this.data.albums.length})</button>
+          <button class="admin-tab ${this.tab === "prices" ? "active" : ""}" data-tab="prices">💲 Цены</button>
           <button class="admin-tab ${this.tab === "tracks" ? "active" : ""}" data-tab="tracks">🎵 Треки & Загрузка (${this.data.tracks.length})</button>
           <button class="admin-tab ${this.tab === "orders" ? "active" : ""}" data-tab="orders">✨ Заказ песен (${this.data.order_packages.length})</button>
           <button class="admin-tab ${this.tab === "requests" ? "active" : ""}" data-tab="requests">📩 Заявки ${newLeads ? `(${newLeads} новых)` : `(${this.data.requests.length})`}</button>
@@ -189,6 +190,7 @@ export class AetherAdmin {
     const body = this.container.querySelector("#adminTabBody");
     if (this.tab === "projects") this._renderProjectsTab(body);
     else if (this.tab === "albums") this._renderAlbumsTab(body);
+    else if (this.tab === "prices") this._renderPricesTab(body);
     else if (this.tab === "tracks") this._renderTracksTab(body);
     else if (this.tab === "orders") this._renderOrdersTab(body);
     else if (this.tab === "requests") this._renderRequestsTab(body);
@@ -366,6 +368,7 @@ export class AetherAdmin {
   // ==================== 2. ALBUMS & VOLUMES ====================
   _renderAlbumsTab(el) {
     const a = this.editing.album;
+    const ev = this.editing.volume;
     const projOptions = this.data.projects.map((p) => `<option value="${p.id}" ${(a?.project_id || "") === p.id ? "selected" : ""}>${esc(p.title)}</option>`).join("");
     const activeAlbumId = this.selectedAlbumForVolumes || a?.id || this.data.albums.find((x) => x.use_volumes)?.id || "";
     const activeAlbum = this.data.albums.find((x) => x.id === activeAlbumId);
@@ -385,7 +388,7 @@ export class AetherAdmin {
               <div class="form-row"><label>Частота / Тег</label><input type="text" name="frequency_tag" value="${esc(a?.frequency_tag || "")}" /></div>
             </div>
             <div class="form-grid-2">
-              <div class="form-row"><label>Цена альбома</label><input type="text" name="price_label" value="${esc(a?.price_label || "4 900 ₸")}" /></div>
+              <div class="form-row"><label>💲 Цена альбома (в долларах)</label><input type="text" name="price_label" value="${esc(a?.price_label || "30$")}" placeholder="30$" /></div>
               <div class="form-row"><label>Год</label><input type="number" name="year" value="${a?.year || 2026}" /></div>
             </div>
             <div class="form-row">
@@ -440,20 +443,21 @@ export class AetherAdmin {
           ${activeAlbum && activeAlbum.use_volumes ? `
             <div class="admin-box">
               <h3 style="margin-bottom:10px;">📚 Тома альбома «${esc(activeAlbum.title)}»</h3>
+              ${ev ? '<p style="font-size:0.82rem;color:var(--accent);margin-bottom:8px;">Редактирование: Том ' + ev.volume_number + ' — ' + esc(ev.title) + '</p>' : ""}
               <form id="volForm" class="holo-form" style="margin-bottom:14px;">
                 <div class="form-grid-3">
-                  <div class="form-row"><label>№ тома</label><input type="number" name="volume_number" value="${vols.length + 1}" required /></div>
-                  <div class="form-row"><label>Название тома *</label><input type="text" name="title" required placeholder="Том VI — ..." /></div>
-                  <div class="form-row"><label>Цена тома</label><input type="text" name="price_label" value="1 900 ₸" /></div>
+                  <div class="form-row"><label>№ тома</label><input type="number" name="volume_number" value="${ev ? ev.volume_number : vols.length + 1}" required /></div>
+                  <div class="form-row"><label>Название тома *</label><input type="text" name="title" required value="${esc(ev?.title || "")}" placeholder="Том VI — ..." /></div>
+                  <div class="form-row"><label>💲 Цена тома ($)</label><input type="text" name="price_label" value="${esc(ev?.price_label || "7$")}" placeholder="7$" /></div>
                 </div>
-                <div class="form-row"><label>Описание тома</label><input type="text" name="description" placeholder="Краткое описание тома..." /></div>
-                <button type="submit" class="btn-neon btn-sm btn-primary">+ Добавить том</button>
+                <div class="form-row"><label>Описание тома</label><input type="text" name="description" value="${esc(ev?.description || "")}" placeholder="Краткое описание тома..." /></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="submit" class="btn-neon btn-sm btn-primary">${ev ? "Сохранить том" : "+ Добавить том"}</button>${ev ? '<button type="button" class="btn-neon btn-sm btn-ghost" id="volCancelBtn">Отмена</button>' : ""}</div>
               </form>
               <div class="admin-list">
                 ${vols.map((v) => `
                   <div class="admin-item">
                     <div><strong>Том ${v.volume_number}: ${esc(v.title)}</strong> <span class="meta-tag">${esc(v.price_label)}</span> <span class="meta-tag">Треков: ${this.data.tracks.filter((t) => t.volume_id === v.id).length}</span></div>
-                    <button class="btn-neon btn-sm btn-danger del-vol" data-id="${v.id}">Удалить том</button>
+                    <div style="display:flex;gap:6px;"><button class="btn-neon btn-sm btn-ghost edit-vol" data-id="${v.id}">💲 Изменить / цена</button><button class="btn-neon btn-sm btn-danger del-vol" data-id="${v.id}">Удалить том</button></div>
                   </div>
                 `).join("") || `<div style="color:var(--muted);font-size:0.85rem;">Добавьте первый том для этого альбома</div>`}
               </div>
@@ -477,7 +481,7 @@ export class AetherAdmin {
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = new FormData(form);
-      const priceLabel = fd.get("price_label").toString().trim() || "4 900 ₸";
+      const priceLabel = fd.get("price_label").toString().trim() || "30$";
       const payload = {
         project_id: fd.get("project_id").toString(),
         title: fd.get("title").toString().trim(),
@@ -527,26 +531,31 @@ export class AetherAdmin {
       e.preventDefault();
       const fd = new FormData(e.target);
       try {
+        const volData = {
+          volume_number: Number(fd.get("volume_number")) || 1,
+          title: fd.get("title").toString().trim(),
+          description: fd.get("description").toString().trim(),
+          price_label: fd.get("price_label").toString().trim() || "7$",
+          sort_order: Number(fd.get("volume_number")) || 1,
+        };
         await adminFetch("/admin/crud", this.adminKey, {
           method: "POST",
-          body: {
-            entity: "volumes",
-            action: "create",
-            data: {
-              album_id: activeAlbumId,
-              volume_number: Number(fd.get("volume_number")) || 1,
-              title: fd.get("title").toString().trim(),
-              description: fd.get("description").toString().trim(),
-              price_label: fd.get("price_label").toString().trim() || "1 900 ₸",
-              sort_order: Number(fd.get("volume_number")) || 1,
-            },
-          },
+          body: ev
+            ? { entity: "volumes", action: "update", id: ev.id, data: volData }
+            : { entity: "volumes", action: "create", data: { ...volData, album_id: activeAlbumId } },
         });
-        this.onToast?.("Том добавлен");
+        this.editing.volume = null;
+        this.onToast?.(ev ? "Том и цена сохранены" : "Том добавлен");
         await this.reload();
       } catch (err) { this.onToast?.(err.message, true); }
     });
 
+    el.querySelectorAll(".edit-vol").forEach((b) => b.addEventListener("click", () => {
+      this.editing.volume = this.data.volumes.find((x) => x.id === b.dataset.id);
+      this.selectedAlbumForVolumes = activeAlbumId;
+      this._renderDashboard();
+    }));
+    el.querySelector("#volCancelBtn")?.addEventListener("click", () => { this.editing.volume = null; this._renderDashboard(); });
     el.querySelectorAll(".del-vol").forEach((b) => b.addEventListener("click", async () => {
       if (!confirm("Удалить том? Треки останутся в альбоме без тома.")) return;
       try {
@@ -587,7 +596,7 @@ export class AetherAdmin {
               <div class="form-row"><label>Альбом</label><select id="batchAlbumSelect">${albumOpts}</select></div>
               <div class="form-row"><label>Том (если включён у альбома)</label><select id="batchVolSelect">${buildVolOpts(defaultAlbumId, "")}</select></div>
               <div class="form-grid-2">
-                <div class="form-row"><label>Цена за трек</label><input type="text" id="batchPriceInput" value="500 ₸" /></div>
+                <div class="form-row"><label>💲 Цена за трек ($)</label><input type="text" id="batchPriceInput" value="3$" /></div>
                 <div class="form-row"><label>Исполнитель</label><input type="text" id="batchArtistInput" value="Fedot Mag Music" /></div>
               </div>
               <div class="dropzone" id="batchDropzone">
@@ -632,7 +641,7 @@ export class AetherAdmin {
                 <input type="file" id="trVideoFile" accept="video/*" style="font-size:0.8rem;" />
               </div>
               <div class="form-grid-3">
-                <div class="form-row"><label>Цена</label><input type="text" name="price_label" value="${esc(t?.price_label || "500 ₸")}" /></div>
+                <div class="form-row"><label>💲 Цена трека ($)</label><input type="text" name="price_label" value="${esc(t?.price_label || "3$")}" placeholder="3$" /></div>
                 <div class="form-row"><label>Частота / Тег</label><input type="text" name="frequency_tag" value="${esc(t?.frequency_tag || "")}" /></div>
                 <div class="form-row"><label>Превью (сек)</label><input type="number" name="preview_duration_sec" value="${t?.preview_duration_sec ?? 30}" /></div>
               </div>
@@ -700,7 +709,7 @@ export class AetherAdmin {
       const albumId = batchAlb.value;
       if (!albumId) { this.onToast?.("Сначала создайте альбом", true); return; }
       const volId = batchVol.value || null;
-      const priceLabel = el.querySelector("#batchPriceInput").value.trim() || "500 ₸";
+      const priceLabel = el.querySelector("#batchPriceInput").value.trim() || "3$";
       const artist = el.querySelector("#batchArtistInput").value.trim() || "Fedot Mag Music";
       const wrap = el.querySelector("#batchProgressWrap");
       const label = el.querySelector("#batchProgressLabel");
@@ -767,7 +776,7 @@ export class AetherAdmin {
         media_type: fd.get("media_type").toString(),
         audio_url: fd.get("audio_url").toString().trim(),
         video_url: fd.get("video_url").toString().trim(),
-        price_label: fd.get("price_label").toString().trim() || "500 ₸",
+        price_label: fd.get("price_label").toString().trim() || "3$",
         frequency_tag: fd.get("frequency_tag").toString().trim(),
         preview_duration_sec: Number(fd.get("preview_duration_sec")) || 30,
         lyrics: fd.get("lyrics").toString(),
@@ -812,7 +821,7 @@ export class AetherAdmin {
           <form id="ordForm" class="holo-form">
             <div class="form-grid-2">
               <div class="form-row"><label>Эмодзи-иконка</label><input type="text" name="icon" value="${esc(o?.icon || "🎵")}" /></div>
-              <div class="form-row"><label>Цена</label><input type="text" name="price_label" value="${esc(o?.price_label || "от 15 000 ₸")}" /></div>
+              <div class="form-row"><label>💲 Цена ($)</label><input type="text" name="price_label" value="${esc(o?.price_label || "от 30$")}" placeholder="от 30$" /></div>
             </div>
             <div class="form-row"><label>Название темы *</label><input type="text" name="title" required value="${esc(o?.title || "")}" /></div>
             <div class="form-row"><label>Подзаголовок</label><input type="text" name="subtitle" value="${esc(o?.subtitle || "")}" /></div>
@@ -875,6 +884,82 @@ export class AetherAdmin {
       try { await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "order_packages", action: "delete", id: b.dataset.id } }); this.onToast?.("Удалено"); await this.reload(); }
       catch (err) { this.onToast?.(err.message, true); }
     }));
+  }
+
+
+  // ==================== PRICES (quick edit all prices in $) ====================
+  _renderPricesTab(el) {
+    const row = (entity, item, label, sub, val) => `
+      <div class="admin-item price-row">
+        <div style="flex:1;min-width:200px;"><strong>${esc(label)}</strong>${sub ? ` <span class="meta-tag">${esc(sub)}</span>` : ""}</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="text" class="price-inp" data-entity="${entity}" data-id="${item.id}" data-orig="${esc(val || "")}" value="${esc(val || "")}" placeholder="30$" style="width:130px;padding:7px 10px;border-radius:9px;background:rgba(245,219,176,0.07);border:1px solid var(--border);" />
+          <button class="btn-neon btn-sm btn-primary price-save" data-entity="${entity}" data-id="${item.id}">Сохранить</button>
+        </div>
+      </div>`;
+    const blocks = this.data.projects.map((p) => {
+      const albs = this.data.albums.filter((a) => a.project_id === p.id);
+      return `
+        <div class="admin-box" style="margin-bottom:16px;">
+          <h3 style="margin-bottom:10px;">🌌 ${esc(p.title)}</h3>
+          ${albs.map((a) => {
+            const vols = this.data.volumes.filter((v) => v.album_id === a.id).sort((x, y) => x.volume_number - y.volume_number);
+            const trs = this.data.tracks.filter((t) => t.album_id === a.id);
+            return `
+              <div class="admin-list" style="margin-bottom:10px;">
+                ${row("albums", a, "💿 Альбом: " + a.title, "кнопка «Купить альбом»", a.price_label)}
+                ${vols.map((v) => {
+                  const vt = trs.filter((t) => t.volume_id === v.id);
+                  return row("volumes", v, "📚 " + v.title, "кнопка «Купить том»", v.price_label) +
+                    vt.map((t) => row("tracks", t, "🎵 " + t.title, v.title + " · кнопка «Скачать»", t.price_label)).join("");
+                }).join("")}
+                ${trs.filter((t) => !a.use_volumes || !t.volume_id || !vols.some((v) => v.id === t.volume_id)).map((t) => row("tracks", t, "🎵 " + t.title, "кнопка «Скачать»", t.price_label)).join("")}
+              </div>`;
+          }).join("") || `<div class="empty-state">Нет альбомов</div>`}
+        </div>`;
+    }).join("");
+    el.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <div>
+          <h3>💲 Все цены — быстрое редактирование</h3>
+          <p class="sec-sub">Впишите цену в любом формате, например «30$», «7$» или «от 30$», и нажмите «Сохранить» (или Enter). Сайт сразу покажет новую цену.</p>
+        </div>
+        <button class="btn-neon btn-sm btn-ghost" id="priceSaveAllBtn">💾 Сохранить все изменённые</button>
+      </div>
+      ${blocks}
+      <div class="admin-box">
+        <h3 style="margin-bottom:10px;">✨ Темы заказа песен</h3>
+        <div class="admin-list">${this.data.order_packages.map((o) => row("order_packages", o, (o.icon || "🎵") + " " + o.title, "заказ", o.price_label)).join("")}</div>
+      </div>
+    `;
+    const save = async (entity, id, value) => {
+      const data = { price_label: value };
+      if (entity === "albums") data.price_kzt = parseInt(String(value).replace(/[^0-9]/g, ""), 10) || 0;
+      await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity, action: "update", id, data } });
+    };
+    const findInp = (entity, id) => [...el.querySelectorAll(".price-inp")].find((i) => i.dataset.entity === entity && i.dataset.id === id);
+    el.querySelectorAll(".price-save").forEach((b) => b.addEventListener("click", async () => {
+      const inp = findInp(b.dataset.entity, b.dataset.id);
+      const val = inp.value.trim();
+      try {
+        await save(b.dataset.entity, b.dataset.id, val);
+        this.onToast?.("Цена сохранена: " + val);
+        await this.reload();
+      } catch (err) { this.onToast?.(err.message, true); }
+    }));
+    el.querySelectorAll(".price-inp").forEach((inp) => inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); el.querySelector(`.price-save[data-entity="${inp.dataset.entity}"][data-id="${inp.dataset.id}"]`)?.click(); }
+    }));
+    el.querySelector("#priceSaveAllBtn").addEventListener("click", async () => {
+      const changed = [...el.querySelectorAll(".price-inp")].filter((i) => i.value.trim() !== i.dataset.orig);
+      if (!changed.length) { this.onToast?.("Изменений нет"); return; }
+      let ok = 0;
+      for (const i of changed) {
+        try { await save(i.dataset.entity, i.dataset.id, i.value.trim()); ok++; } catch (err) { this.onToast?.(err.message, true); }
+      }
+      this.onToast?.(`Сохранено цен: ${ok} из ${changed.length}`);
+      await this.reload();
+    });
   }
 
   // ==================== 5. REQUESTS / LEADS ====================
