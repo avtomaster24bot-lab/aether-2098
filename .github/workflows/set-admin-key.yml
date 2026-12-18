@@ -14,9 +14,10 @@ jobs:
     steps:
       - name: Сменить ключ админки
         env:
-          NEW_KEY: ${{ inputs.new_key }}
           RESET_TOKEN: ${{ secrets.AETHER_RESET_TOKEN }}
         run: |
+          # Read the input from the event file (not from env) so it is not echoed in the step's env dump
+          NEW_KEY=$(python3 -c 'import json,os; print(json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"]["new_key"], end="")')
           echo "::add-mask::$NEW_KEY"
           if [ -z "$RESET_TOKEN" ]; then
             echo "Секрет AETHER_RESET_TOKEN не задан в репозитории."
