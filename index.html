@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AETHER // 2098 — Нейрозвуковая Вселенная</title>
+  <meta name="description" content="Футуристичная авторская аудио- и видеоплатформа: проекты, многотомные альбомы, частоты сознания, живой DSP-визуализатор и персональные песни на заказ." />
+  <meta name="theme-color" content="#05070f" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Animated 2098 Cosmic Grid Backdrop -->
+  <div class="bg-cosmos" aria-hidden="true">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- Top Holographic HUD Header -->
+  <header class="hud-header">
+    <div class="hud-left">
+      <a href="#home" class="brand-logo" id="brandLogo">
+        <span class="brand-pulse"></span>
+        <span class="brand-text" id="siteNameEl">AETHER // 2098</span>
+      </a>
+      <nav class="hud-nav" id="hudNav">
+        <a href="#home" class="nav-pill active" data-nav="home">Проекты</a>
+        <a href="#orders" class="nav-pill nav-pill-accent" data-nav="orders">✨ Заказать трек / альбом</a>
+        <a href="#favorites" class="nav-pill" data-nav="favorites">♥ Избранное <span class="badge-count" id="favCountBadge">0</span></a>
+      </nav>
+    </div>
+
+    <div class="hud-right">
+      <div class="search-box">
+        <span class="search-icon">⌕</span>
+        <input type="search" id="globalSearchInput" placeholder="Поиск треков, альбомов..." autocomplete="off" />
+      </div>
+
+      <button class="hud-btn voice-toggle-btn" id="voiceToggleBtn" title="Включить или отключить голосовые ответы">
+        <span class="btn-dot"></span>
+        <span id="voiceToggleLabel">Голос: ВКЛ</span>
+      </button>
+
+      <button class="hud-btn mic-btn" id="voiceMicBtn" title="Голосовая команда (микрофон)">
+        <span>🎤</span>
+        <span class="hide-sm">Команда</span>
+      </button>
+
+      <a href="#admin" class="hud-btn admin-btn" data-nav="admin" title="Панель администратора">
+        <span>⚙</span>
+        <span class="hide-sm">Админка</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Voice Command Live HUD Banner -->
+  <div class="voice-hud hidden" id="voiceHud">
+    <div class="voice-hud-inner">
+      <div class="voice-waves"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="voice-hud-text">
+        <div class="voice-hud-status" id="voiceHudStatus">Слушаю команду...</div>
+        <div class="voice-hud-hint">Скажите: «играй», «пауза», «следующий», «8D», «дождь», «космос», «заказать песню», «найди...»</div>
+      </div>
+      <button class="icon-btn" id="voiceHudClose" title="Закрыть">✕</button>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="main-shell" id="mainShell">
+    <div class="loading-holo" id="initialLoader">
+      <div class="holo-ring"></div>
+      <p>СИНХРОНИЗАЦИЯ С ЭФИРОМ 2098...</p>
+    </div>
+  </main>
+
+  <!-- Holographic Cinema / Visualizer Stage Modal (Expandable) -->
+  <div class="stage-overlay hidden" id="stageOverlay">
+    <div class="stage-panel">
+      <div class="stage-topbar">
+        <div class="stage-title-wrap">
+          <span class="stage-chip" id="stageModeChip">NEBULA 3D</span>
+          <h3 id="stageTrackTitle">AETHER // 2098</h3>
+          <span class="stage-sub" id="stageTrackSub">Выберите трек для запуска потока</span>
+        </div>
+        <div class="stage-actions">
+          <div class="viz-switcher" id="vizSwitcher">
+            <button class="viz-btn active" data-viz="nebula">Nebula 3D</button>
+            <button class="viz-btn" data-viz="spectrum">Cyber Spectrum</button>
+            <button class="viz-btn" data-viz="wave">Quantum Wave</button>
+            <button class="viz-btn" data-viz="video">Cinema Video</button>
+          </div>
+          <button class="icon-btn" id="stageCloseBtn" title="Свернуть сцену">✕</button>
+        </div>
+      </div>
+
+      <div class="stage-canvas-wrap">
+        <canvas id="visualizerCanvas"></canvas>
+        <video id="stageVideo" class="stage-video hidden" playsinline controlslist="nodownload noremoteplayback" disablepictureinpicture crossorigin="anonymous"></video>
+        <div class="stage-watermark">AETHER // 2098 · STREAM ONLY</div>
+      </div>
+
+      <!-- Pro DSP & Ambient Sound Mixer Bar -->
+      <div class="dsp-dock">
+        <div class="dsp-group">
+          <span class="dsp-label">EQ ПРЕСЕТ</span>
+          <div class="dsp-pills" id="eqPresetBtns">
+            <button class="dsp-pill active" data-eq="studio">Studio</button>
+            <button class="dsp-pill" data-eq="bass">Bass Boost</button>
+            <button class="dsp-pill" data-eq="enigma">Enigma Space</button>
+            <button class="dsp-pill" data-eq="chill">Night Chill</button>
+          </div>
+        </div>
+
+        <div class="dsp-group">
+          <span class="dsp-label">ПРОСТРАНСТВО</span>
+          <button class="dsp-pill" id="spatial8dBtn">8D Звук: ВЫКЛ</button>
+          <select class="dsp-select" id="speedSelect" title="Скорость воспроизведения">
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+          </select>
+          <select class="dsp-select" id="sleepTimerSelect" title="Таймер сна">
+            <option value="0">Таймер сна: выкл</option>
+            <option value="15">Сон: 15 мин</option>
+            <option value="30">Сон: 30 мин</option>
+            <option value="60">Сон: 60 мин</option>
+          </select>
+          <span class="sleep-countdown hidden" id="sleepCountdown"></span>
+        </div>
+
+        <div class="dsp-group ambient-group">
+          <span class="dsp-label">АТМОСФЕРА (МИКШЕР)</span>
+          <div class="ambient-sliders">
+            <label>🌧 Дождь <input type="range" min="0" max="100" value="0" data-ambient="rain" /></label>
+            <label>🌌 Космос <input type="range" min="0" max="100" value="0" data-ambient="space" /></label>
+            <label>🌊 Океан <input type="range" min="0" max="100" value="0" data-ambient="ocean" /></label>
+            <label>💿 Винил <input type="range" min="0" max="100" value="0" data-ambient="vinyl" /></label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lyrics & Story Side Drawer -->
+  <aside class="lyrics-drawer hidden" id="lyricsDrawer">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-kicker">ТЕКСТ И ИСТОРИЯ ТРЕКА</div>
+        <h3 id="lyricsTitle">—</h3>
+      </div>
+      <button class="icon-btn" id="lyricsCloseBtn">✕</button>
+    </div>
+    <div class="drawer-meta" id="lyricsMeta"></div>
+    <div class="drawer-body" id="lyricsBody"></div>
+  </aside>
+
+  <!-- Request / Buy / Offer-Your-Price / Order Modal -->
+  <div class="modal-backdrop hidden" id="requestModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker" id="reqModalKicker">ЗАПРОС В TELEGRAM</span>
+          <h3 id="reqModalTitle">Запрос на скачивание</h3>
+        </div>
+        <button class="icon-btn" id="reqModalClose">✕</button>
+      </div>
+
+      <div class="modal-item-box" id="reqItemBox"></div>
+
+      <form id="requestForm" class="holo-form">
+        <input type="hidden" id="reqType" />
+        <input type="hidden" id="reqItemId" />
+        <input type="hidden" id="reqItemTitle" />
+        <input type="hidden" id="reqListedPrice" />
+
+        <div class="form-row" id="customPriceToggleRow">
+          <label class="switch-label">
+            <input type="checkbox" id="reqUseCustomPrice" />
+            <span>Предложить свою цену</span>
+          </label>
+        </div>
+
+        <div class="form-row hidden" id="customPriceInputRow">
+          <label>Ваша цена (например: 3 000 ₸)</label>
+          <input type="text" id="reqOfferedPrice" placeholder="Укажите вашу цену..." />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Ваше имя</label>
+            <input type="text" id="reqCustomerName" placeholder="Александр" />
+          </div>
+          <div class="form-row">
+            <label>Telegram @username или телефон *</label>
+            <input type="text" id="reqCustomerContact" required placeholder="@username или +7 7..." />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label id="reqCommentLabel">Комментарий / пожелания</label>
+          <textarea id="reqComment" rows="3" placeholder="Напишите детали, повод, стиль или вопросы..."></textarea>
+        </div>
+
+        <div class="kaspi-hint" id="reqKaspiHint"></div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn-neon btn-primary" id="reqSubmitBtn">Отправить заявку</button>
+          <a href="#" target="_blank" rel="noopener" class="btn-neon btn-ghost" id="reqDirectTgBtn">Написать в Telegram напрямую ↗</a>
+        </div>
+        <div class="form-status" id="reqFormStatus"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Persistent Bottom Holographic Audio Player -->
+  <footer class="player-dock" id="playerDock">
+    <audio id="mainAudio" crossorigin="anonymous" preload="metadata" controlslist="nodownload"></audio>
+    <div class="player-progress-bar" id="playerProgressWrap" title="Перемотка">
+      <div class="player-progress-fill" id="playerProgressFill"></div>
+    </div>
+
+    <div class="player-inner">
+      <div class="player-track-info">
+        <div class="player-cover" id="playerCover">
+          <span class="cover-glyph">◈</span>
+        </div>
+        <div class="player-meta">
+          <div class="player-title" id="playerTitle">Выберите трек в потоке</div>
+          <div class="player-artist" id="playerArtist">AETHER // 2098 · Stream Only</div>
+        </div>
+        <button class="icon-btn fav-btn" id="playerFavBtn" title="В избранное">♡</button>
+      </div>
+
+      <div class="player-controls">
+        <button class="icon-btn" id="prevBtn" title="Предыдущий трек">⏮</button>
+        <button class="play-orb" id="playPauseBtn" title="Воспроизвести / Пауза">▶</button>
+        <button class="icon-btn" id="nextBtn" title="Следующий трек">⏭</button>
+        <span class="player-time" id="playerTime">0:00 / 0:00</span>
+      </div>
+
+      <div class="player-extras">
+        <button class="chip-btn" id="openStageBtn" title="Открыть 2098 визуализатор, видео и DSP-микшер">🌌 Сцена & DSP</button>
+        <button class="chip-btn" id="openLyricsBtn" title="Текст и история трека">📜 Текст</button>
+        <button class="chip-btn chip-buy" id="playerDownloadBtn" title="Запросить скачивание трека">⬇ Скачать</button>
+        <div class="vol-wrap hide-sm">
+          <span>🔊</span>
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.85" />
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
