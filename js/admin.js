@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js?v=20261218f";
-import { SITE_PUBLIC_URL } from "./config.js?v=20261218f";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261218g";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261218g";
 
 function esc(s) {
   return String(s ?? "")
@@ -69,6 +69,8 @@ export class AetherAdmin {
     this.onToast = onToast;
     this.adminKey = localStorage.getItem("aether_admin_key") || sessionStorage.getItem("aether_admin_key") || "";
     this.tab = "projects";
+    this.projectFilter = "all";
+    this.newProjectSection = "music";
     this.data = null;
     this.editing = { project: null, album: null, volume: null, track: null, orderPkg: null };
     this.selectedAlbumForVolumes = "";
@@ -186,7 +188,7 @@ export class AetherAdmin {
         </div>
 
         <div class="admin-tabs">
-          <button class="admin-tab ${this.tab === "projects" ? "active" : ""}" data-tab="projects">🌌 Проекты (${this.data.projects.length})</button>
+          <button class="admin-tab ${this.tab === "projects" ? "active" : ""}" data-tab="projects">🌌 Проекты / Книги (${this.data.projects.length})</button>
           <button class="admin-tab ${this.tab === "albums" ? "active" : ""}" data-tab="albums">💿 Альбомы и Тома (${this.data.albums.length})</button>
           <button class="admin-tab ${this.tab === "prices" ? "active" : ""}" data-tab="prices">💲 Цены</button>
           <button class="admin-tab ${this.tab === "tracks" ? "active" : ""}" data-tab="tracks">🎵 Треки & Загрузка (${this.data.tracks.length})</button>
@@ -224,21 +226,37 @@ export class AetherAdmin {
     else if (this.tab === "settings") this._renderSettingsTab(body);
   }
 
+  _isBookProject(projectId) {
+    const p = this.data.projects.find((x) => x.id === projectId);
+    return Boolean(p && p.section === "audiobook");
+  }
+  _isBookAlbum(albumId) {
+    const a = this.data.albums.find((x) => x.id === albumId);
+    return Boolean(a && this._isBookProject(a.project_id));
+  }
+  _projLabel(p) { return (p && p.section === "audiobook" ? "📚 " : "🎵 ") + (p ? p.title : ""); }
+
   // ==================== 1. PROJECTS (with Cover Upload Preview & External URL) ====================
   _renderProjectsTab(el) {
     const p = this.editing.project;
     el.innerHTML = `
       <div class="admin-split">
         <div class="admin-box">
-          <h3 style="margin-bottom:14px;">${p ? "Редактировать проект" : "Новый проект"}</h3>
+          <h3 style="margin-bottom:14px;">${p ? (p.section === "audiobook" ? "Редактировать аудиокнигу" : "Редактировать проект") : "Новый проект / книга"}</h3>
           <form id="projForm" class="holo-form">
-            <div class="form-row"><label>Название проекта *</label><input type="text" name="title" required value="${esc(p?.title || "")}" placeholder="ПРО ФЕДОТА-СТРЕЛЬЦА" /></div>
+            <div class="form-row"><label>Раздел *</label>
+              <select name="section" id="projSectionSel">
+                <option value="music" ${(p ? p.section !== "audiobook" : this.newProjectSection !== "audiobook") ? "selected" : ""}>🎵 Музыкальный проект</option>
+                <option value="audiobook" ${(p ? p.section === "audiobook" : this.newProjectSection === "audiobook") ? "selected" : ""}>📚 Аудиокнига</option>
+              </select>
+            </div>
+            <div class="form-row"><label>Название проекта / книги *</label><input type="text" name="title" required value="${esc(p?.title || "")}" placeholder="ПРО ФЕДОТА-СТРЕЛЬЦА" /></div>
             <div class="form-row"><label>Подзаголовок</label><input type="text" name="subtitle" value="${esc(p?.subtitle || "")}" placeholder="Музыкальная сказка · 5 томов" /></div>
             <div class="form-row"><label>Описание</label><textarea name="description" rows="3">${esc(p?.description || "")}</textarea></div>
 
             <!-- Prominent Cover Image Upload with Preview -->
             <div class="form-row">
-              <label>🖼 Картинка / Обложка проекта</label>
+              <label>🖼 Картинка / Обложка проекта или книги</label>
               <div class="cover-preview-box">
                 <div class="cover-preview-thumb" id="projCoverThumb">
                   ${p?.cover_url ? `<img src="${esc(p.cover_url)}" alt="" />` : "Нет фото"}
@@ -289,14 +307,20 @@ export class AetherAdmin {
         </div>
 
         <div class="admin-list">
-          ${this.data.projects.map((item) => `
+          <div class="admin-filter-pills">
+            <button type="button" class="btn-neon btn-sm btn-ghost proj-filter ${this.projectFilter === "all" ? "active" : ""}" data-f="all">Все (${this.data.projects.length})</button>
+            <button type="button" class="btn-neon btn-sm btn-ghost proj-filter ${this.projectFilter === "music" ? "active" : ""}" data-f="music">🎵 Музыка (${this.data.projects.filter((x) => x.section !== "audiobook").length})</button>
+            <button type="button" class="btn-neon btn-sm btn-ghost proj-filter ${this.projectFilter === "audiobook" ? "active" : ""}" data-f="audiobook">📚 Аудиокниги (${this.data.projects.filter((x) => x.section === "audiobook").length})</button>
+          </div>
+          ${this.data.projects.filter((item) => this.projectFilter === "all" || (item.section || "music") === this.projectFilter).map((item) => `
             <div class="admin-item" style="border-left:4px solid ${esc(item.accent_color)};">
               <div style="display:flex;align-items:center;gap:12px;min-width:220px;flex:1;">
                 <div class="cover-preview-thumb" style="width:64px;height:42px;">
                   ${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="" />` : "◈"}
                 </div>
                 <div>
-                  <strong>${esc(item.title)}</strong> <span class="meta-tag">${esc(item.badge_text)}</span>
+                  <strong>${item.section === "audiobook" ? "📚" : "🎵"} ${esc(item.title)}</strong> <span class="meta-tag">${esc(item.badge_text)}</span>
+                  <span class="meta-tag">${item.section === "audiobook" ? "Аудиокнига" : "Музыка"}</span>
                   ${item.is_published ? "" : `<span class="meta-tag" style="color:var(--danger);">Скрыт</span>`}
                   <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">${esc(item.subtitle)}</div>
                   ${item.external_url ? `<div style="font-size:0.74rem;color:var(--accent);margin-top:2px;">🌐 ${esc(item.external_url)}</div>` : ""}
@@ -313,6 +337,10 @@ export class AetherAdmin {
     `;
 
     const form = el.querySelector("#projForm");
+    el.querySelectorAll(".proj-filter").forEach((b) => b.addEventListener("click", () => {
+      this.projectFilter = b.dataset.f;
+      this._renderDashboard();
+    }));
     el.querySelectorAll(".preset-btn").forEach((b) => {
       b.addEventListener("click", () => {
         form.accent_color.value = b.dataset.a;
@@ -354,6 +382,7 @@ export class AetherAdmin {
       e.preventDefault();
       const fd = new FormData(form);
       const payload = {
+        section: fd.get("section") === "audiobook" ? "audiobook" : "music",
         title: fd.get("title").toString().trim(),
         slug: p ? p.slug : slugify(fd.get("title")),
         subtitle: fd.get("subtitle").toString().trim(),
@@ -396,7 +425,7 @@ export class AetherAdmin {
   _renderAlbumsTab(el) {
     const a = this.editing.album;
     const ev = this.editing.volume;
-    const projOptions = this.data.projects.map((p) => `<option value="${p.id}" ${(a?.project_id || "") === p.id ? "selected" : ""}>${esc(p.title)}</option>`).join("");
+    const projOptions = this.data.projects.map((p) => `<option value="${p.id}" ${(a?.project_id || "") === p.id ? "selected" : ""}>${esc(this._projLabel(p))}</option>`).join("");
     const activeAlbumId = this.selectedAlbumForVolumes || a?.id || this.data.albums.find((x) => x.use_volumes)?.id || "";
     const activeAlbum = this.data.albums.find((x) => x.id === activeAlbumId);
     const vols = this.data.volumes.filter((v) => v.album_id === activeAlbumId);
@@ -452,7 +481,7 @@ export class AetherAdmin {
                 <div class="admin-item">
                   <div>
                     <strong>${esc(item.title)}</strong>
-                    <span class="meta-tag">${esc(proj?.title || "—")}</span>
+                    <span class="meta-tag">${esc(proj ? this._projLabel(proj) : "—")}</span>
                     <span class="meta-tag">${item.use_volumes ? `Тома: ${vCount}` : "Без томов"}</span>
                     <span class="meta-tag">Треков: ${tCount}</span>
                     <span class="meta-tag">${esc(item.price_label)}</span>
@@ -599,7 +628,7 @@ export class AetherAdmin {
     const defaultAlbumId = t?.album_id || this.trackFilterAlbum || this.data.albums[0]?.id || "";
     const albumOpts = this.data.albums.map((a) => {
       const p = this.data.projects.find((x) => x.id === a.project_id);
-      return `<option value="${a.id}" ${a.id === defaultAlbumId ? "selected" : ""}>${esc(p?.title || "")} → ${esc(a.title)} ${a.use_volumes ? "(с томами)" : "(без томов)"}</option>`;
+      return `<option value="${a.id}" ${a.id === defaultAlbumId ? "selected" : ""}>${esc(p ? this._projLabel(p) : "")} → ${esc(a.title)} ${a.use_volumes ? "(с томами)" : "(без томов)"}</option>`;
     }).join("");
 
     const buildVolOpts = (albumId, selectedVolId) => {
@@ -685,7 +714,7 @@ export class AetherAdmin {
           <div class="form-row" style="margin-bottom:12px;">
             <select id="filterTrackAlbum">
               <option value="">Все альбомы (${this.data.tracks.length} треков)</option>
-              ${this.data.albums.map((a) => `<option value="${a.id}" ${this.trackFilterAlbum === a.id ? "selected" : ""}>${esc(a.title)}</option>`).join("")}
+              ${this.data.albums.map((a) => `<option value="${a.id}" ${this.trackFilterAlbum === a.id ? "selected" : ""}>${this._isBookAlbum(a.id) ? "📚 " : ""}${esc(a.title)}</option>`).join("")}
             </select>
           </div>
           <div class="admin-list">
@@ -928,7 +957,7 @@ export class AetherAdmin {
       const albs = this.data.albums.filter((a) => a.project_id === p.id);
       return `
         <div class="admin-box" style="margin-bottom:16px;">
-          <h3 style="margin-bottom:10px;">🌌 ${esc(p.title)}</h3>
+          <h3 style="margin-bottom:10px;">${p.section === "audiobook" ? "📚" : "🌌"} ${esc(p.title)} ${p.section === "audiobook" ? '<span class="meta-tag">Аудиокнига</span>' : ""}</h3>
           ${albs.map((a) => {
             const vols = this.data.volumes.filter((v) => v.album_id === a.id).sort((x, y) => x.volume_number - y.volume_number);
             const trs = this.data.tracks.filter((t) => t.album_id === a.id);

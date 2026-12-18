@@ -167,6 +167,7 @@ export class AetherVoiceAI {
       this.speak(`Таймер сна установлен на ${m} минут.`);
       return;
     }
+    if (cmd.includes("аудиокниг") || cmd.includes("аудио книг") || cmd.includes("книг")) { location.hash = "#audiobooks"; this.speak("Открываю раздел аудиокниг."); return; }
     if (cmd.includes("заказ") || cmd.includes("песн")) { location.hash = "#orders"; this.speak("Открываю раздел заказа песен и альбомов."); return; }
     if (cmd.includes("избран")) { location.hash = "#favorites"; this.speak("Открываю избранное."); return; }
     if (cmd.includes("админ")) { location.hash = "#admin"; this.speak("Открываю панель администратора."); return; }

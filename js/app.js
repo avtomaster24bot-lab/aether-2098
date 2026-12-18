@@ -1,8 +1,8 @@
-import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261218f";
-import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261218f";
-import { FirefliesCanvas } from "./fireflies.js?v=20261218f";
-import { AetherVoiceAI } from "./voice-ai.js?v=20261218f";
-import { AetherAdmin } from "./admin.js?v=20261218f";
+import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261218g";
+import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261218g";
+import { FirefliesCanvas } from "./fireflies.js?v=20261218g";
+import { AetherVoiceAI } from "./voice-ai.js?v=20261218g";
+import { AetherAdmin } from "./admin.js?v=20261218g";
 
 function esc(s) {
   return String(s ?? "")
@@ -34,6 +34,55 @@ const state = {
   collapsedVolumes: new Set(),
   searchQuery: "",
 };
+
+// ==================== AUDIOBOOKS HELPERS ====================
+const isBook = (p) => Boolean(p && p.section === "audiobook");
+function projectOfAlbum(albumId) {
+  const alb = state.albums.find((x) => x.id === albumId);
+  return alb ? state.projects.find((p) => p.id === alb.project_id) : null;
+}
+function projectOfTrack(tr) { return tr ? projectOfAlbum(tr.album_id) : null; }
+const sectionProjects = (section) => state.projects.filter((p) => ((p.section || "music") === section));
+function albumIdsOfProjects(projects) {
+  const ids = new Set(projects.map((p) => p.id));
+  return new Set(state.albums.filter((al) => ids.has(al.project_id)).map((al) => al.id));
+}
+const BM_KEY = "aether_book_bookmarks";
+function readBookmarks() { try { return JSON.parse(localStorage.getItem(BM_KEY) || "{}") || {}; } catch { return {}; } }
+function getBookmark(projectId) { return readBookmarks()[projectId] || null; }
+let lastBookmarkSave = 0;
+function saveBookmark(force = false) {
+  const tr = state.currentTrack;
+  const proj = projectOfTrack(tr);
+  if (!proj || !isBook(proj)) return;
+  const now = Date.now();
+  if (!force && now - lastBookmarkSave < 4000) return;
+  lastBookmarkSave = now;
+  const all = readBookmarks();
+  all[proj.id] = { trackId: tr.id, time: Math.floor(audioEl.currentTime || 0), title: tr.title, number: tr.track_number || 0, updated: now };
+  try { localStorage.setItem(BM_KEY, JSON.stringify(all)); } catch {}
+}
+function resumeBookmark(proj) {
+  const bm = getBookmark(proj.id);
+  if (!bm) return;
+  const tr = state.tracks.find((t) => t.id === bm.trackId);
+  if (!tr) return;
+  const queue = buildProjectQueue(proj.id);
+  if (state.currentTrack?.id !== tr.id) playTrackById(tr.id, queue);
+  const seek = () => { try { audioEl.currentTime = bm.time || 0; } catch {} };
+  if (audioEl.readyState >= 1) seek();
+  else audioEl.addEventListener("loadedmetadata", seek, { once: true });
+  if (audioEl.paused) audioEl.play().catch(() => {});
+  showToast("Продолжаем с места остановки ▶");
+}
+function bookmarkButtonHtml(proj) {
+  const bm = getBookmark(proj.id);
+  if (!bm) return "";
+  const tr = state.tracks.find((t) => t.id === bm.trackId);
+  if (!tr) return "";
+  const label = tr.title;
+  return '<button type="button" class="btn-neon btn-bookmark" id="resumeBookmarkBtn">▶ Продолжить с места остановки (' + esc(label) + ' · ' + fmtTime(bm.time) + ')</button>';
+}
 
 const mainShell = document.getElementById("mainShell");
 const audioEl = document.getElementById("mainAudio");
@@ -284,7 +333,7 @@ function playTrackById(trackId, customQueue = null) {
   document.getElementById("playerCover").innerHTML = cover
     ? `<img src="${esc(cover)}" alt="" />`
     : `<span class="cover-glyph">◈</span>`;
-  document.getElementById("playerDownloadBtn").textContent = `⬇ Скачать · ${track.price_label || "3$"}`;
+  document.getElementById("playerDownloadBtn").textContent = `⬇ ${isBook(project) ? "Скачать главу" : "Скачать"} · ${track.price_label || "3$"}`;
 
   syncFavBadge();
   sendTrackEvent(track.id, "play").then((r) => {
@@ -352,8 +401,8 @@ function playPrev() {
 }
 
 audioEl.addEventListener("play", () => { document.getElementById("playPauseBtn").textContent = "⏸"; syncPlayingHighlights(); });
-audioEl.addEventListener("pause", () => { document.getElementById("playPauseBtn").textContent = "▶"; syncPlayingHighlights(); });
-audioEl.addEventListener("ended", () => playNext(true));
+audioEl.addEventListener("pause", () => { document.getElementById("playPauseBtn").textContent = "▶"; syncPlayingHighlights(); saveBookmark(true); });
+audioEl.addEventListener("ended", () => { saveBookmark(true); playNext(true); });
 audioEl.addEventListener("timeupdate", () => {
   const cur = audioEl.currentTime || 0;
   const dur = audioEl.duration || state.currentTrack?.duration_sec || 0;
@@ -361,7 +410,10 @@ audioEl.addEventListener("timeupdate", () => {
   const pct = dur > 0 ? (cur / dur) * 100 : 0;
   document.getElementById("playerProgressFill").style.width = `${pct}%`;
   if (videoEl.src && Math.abs(videoEl.currentTime - cur) > 0.45) videoEl.currentTime = cur;
+  if (!audioEl.paused) saveBookmark(false);
 });
+window.addEventListener("pagehide", () => saveBookmark(true));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveBookmark(true); });
 
 document.getElementById("playPauseBtn").addEventListener("click", () => togglePlayPause());
 document.getElementById("nextBtn").addEventListener("click", () => playNext(false));
@@ -550,6 +602,7 @@ document.getElementById("requestForm").addEventListener("submit", async (e) => {
 
 // ==================== VIEWS RENDERING ====================
 function renderTrackRow(tr) {
+  const book = isBook(projectOfTrack(tr));
   const isPlaying = state.currentTrack?.id === tr.id && !audioEl.paused;
   const isFav = state.favorites.has(tr.id);
   const hasMedia = Boolean(tr.audio_url || tr.video_url);
@@ -572,8 +625,8 @@ function renderTrackRow(tr) {
       <div class="track-actions">
         <button class="icon-btn fav-btn ${isFav ? "active" : ""}" data-fav-id="${tr.id}" title="В избранное">${isFav ? "♥" : "♡"}</button>
         ${tr.lyrics || tr.description ? `<button class="icon-btn" data-lyrics-id="${tr.id}" title="Текст и история">📜</button>` : ""}
-        <button class="icon-btn" data-share-id="${tr.id}" title="Скопировать ссылку на трек">🔗</button>
-        <button class="dl-price-btn" data-dl-id="${tr.id}">⬇ Скачать · ${esc(tr.price_label || "3$")}</button>
+        <button class="icon-btn" data-share-id="${tr.id}" title="${book ? "Скопировать ссылку на главу" : "Скопировать ссылку на трек"}">🔗</button>
+        <button class="dl-price-btn" data-dl-id="${tr.id}">⬇ ${book ? "Скачать главу" : "Скачать"} · ${esc(tr.price_label || "3$")}</button>
       </div>
     </div>
   `;
@@ -596,12 +649,13 @@ function bindTrackRowEvents(container, customQueue = null) {
   container.querySelectorAll("[data-dl-id]").forEach((b) => b.addEventListener("click", () => {
     const tr = state.tracks.find((x) => x.id === b.dataset.dlId);
     if (!tr) return;
-    openRequestModal({ type: "download_track", itemId: tr.id, title: `Трек: ${tr.title}`, listedPrice: tr.price_label || "3$", allowCustomPrice: true });
+    openRequestModal({ type: "download_track", itemId: tr.id, title: `${isBook(projectOfTrack(tr)) ? "Глава" : "Трек"}: ${tr.title}`, listedPrice: tr.price_label || "3$", allowCustomPrice: true });
   }));
 }
 
-function renderHome() {
+function renderHome(section = "music") {
   applyTheme("#e8c088", "#b87333");
+  const books = section === "audiobook";
   const s = state.settings;
   const q = state.searchQuery.trim().toLowerCase();
 
@@ -626,7 +680,11 @@ function renderHome() {
     return;
   }
 
-  const playableTracks = state.tracks.filter((t) => t.audio_url || t.video_url);
+  const secProjects = sectionProjects(section);
+  const secAlbumIds = albumIdsOfProjects(secProjects);
+  const playableTracks = state.tracks.filter((t) => (t.audio_url || t.video_url) && secAlbumIds.has(t.album_id));
+  const secVolumes = state.volumes.filter((v) => secAlbumIds.has(v.album_id));
+  const secTracks = state.tracks.filter((t) => secAlbumIds.has(t.album_id));
 
   mainShell.innerHTML = `
     <section class="hero-card">
@@ -639,22 +697,22 @@ function renderHome() {
         <a href="#orders" class="btn-neon btn-ghost">✨ Заказать песню или альбом</a>
       </div>
       <div class="hero-stats">
-        <div><strong>${state.projects.length}</strong> Проектов</div>
-        <div><strong>${state.volumes.length}</strong> Томов</div>
-        <div><strong>${state.tracks.length}</strong> Треков и практик</div>
+        <div><strong>${secProjects.length}</strong> ${books ? "Аудиокниг" : "Проектов"}</div>
+        <div><strong>${secVolumes.length}</strong> ${books ? "Томов / частей" : "Томов"}</div>
+        <div><strong>${secTracks.length}</strong> ${books ? "Глав" : "Треков и практик"}</div>
         <div><strong>АВТОПЕРЕХОД</strong> Непрерывный поток по всему проекту</div>
       </div>
     </section>
 
     <div class="sec-head">
       <div>
-        <h2 class="sec-title">МУЗЫКАЛЬНЫЕ ПРОЕКТЫ</h2>
-        <p class="sec-sub">Откройте любой проект — треки и тома проигрываются один за другим без остановок</p>
+        <h2 class="sec-title">${books ? "📚 АУДИОКНИГИ" : "МУЗЫКАЛЬНЫЕ ПРОЕКТЫ"}</h2>
+        <p class="sec-sub">${books ? "Откройте книгу — главы и тома читаются одна за другой без остановок, а место остановки запоминается" : "Откройте любой проект — треки и тома проигрываются один за другим без остановок"}</p>
       </div>
     </div>
 
     <div class="projects-grid">
-      ${state.projects.map((p) => {
+      ${secProjects.map((p) => {
         const albs = state.albums.filter((a) => a.project_id === p.id);
         const volsCount = state.volumes.filter((v) => albs.some((a) => a.id === v.album_id)).length;
         const trCount = state.tracks.filter((t) => albs.some((a) => a.id === t.album_id)).length;
@@ -668,22 +726,22 @@ function renderHome() {
               <a href="#project/${esc(p.slug)}"><h3 class="card-title">${esc(p.title)}</h3></a>
               <p class="card-sub">${esc(p.subtitle || p.description)}</p>
               <div class="card-meta-row">
-                ${volsCount ? `<span class="meta-tag">📚 Томов: ${volsCount}</span>` : `<span class="meta-tag">💿 Прямой поток</span>`}
-                <span class="meta-tag">🎵 Треков: ${trCount}</span>
+                ${volsCount ? `<span class="meta-tag">📚 ${isBook(p) ? "Томов / частей" : "Томов"}: ${volsCount}</span>` : `<span class="meta-tag">${isBook(p) ? "📖 Цельная книга" : "💿 Прямой поток"}</span>`}
+                <span class="meta-tag">${isBook(p) ? "📖 Глав" : "🎵 Треков"}: ${trCount}</span>
               </div>
             </div>
             <div class="card-footer">
-              <a href="#project/${esc(p.slug)}" class="btn-neon btn-sm btn-primary" style="flex:1;">▶ Слушать проект</a>
+              <a href="#project/${esc(p.slug)}" class="btn-neon btn-sm btn-primary" style="flex:1;">▶ ${isBook(p) ? "Слушать книгу" : "Слушать проект"}</a>
               ${p.external_url ? `<a href="${esc(p.external_url)}" target="_blank" rel="noopener" class="btn-neon btn-sm btn-gold-link">${esc(p.external_url_label || "Открыть сайт проекта")} ↗</a>` : ""}
             </div>
           </div>
         `;
-      }).join("") || `<div class="empty-state">Проекты ещё не добавлены. Откройте Админку.</div>`}
+      }).join("") || `<div class="empty-state">${books ? "Аудиокниги ещё не добавлены. Добавьте книгу в Админке или через Telegram-бота." : "Проекты ещё не добавлены. Откройте Админку."}</div>`}
     </div>
 
     <div class="sec-head">
       <div>
-        <h2 class="sec-title">ТРЕКИ В ЭФИРЕ</h2>
+        <h2 class="sec-title">${books ? "ГЛАВЫ В ЭФИРЕ" : "ТРЕКИ В ЭФИРЕ"}</h2>
         <p class="sec-sub">Включите любой трек — воспроизведение плавно пройдёт по всему проекту</p>
       </div>
     </div>
@@ -710,7 +768,11 @@ function renderAlbumContent(project, album, showBreadcrumb) {
     .sort((a, b) => (a.track_number - b.track_number) || a.created_at.localeCompare(b.created_at));
   const hasVolumes = Boolean(album.use_volumes && volumes.length > 0);
   const projectQueue = project ? buildProjectQueue(project.id) : allAlbumTracks.filter((t) => t.audio_url || t.video_url);
-  const plural = (n) => (n % 10 === 1 && n % 100 !== 11) ? "трек" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "трека" : "треков";
+  const book = isBook(project);
+  const W = book
+    ? { item1: "глава", item2: "главы", item5: "глав", vols: "ТОМА / ЧАСТИ", empty: "В этом томе пока нет глав", listenAll: "Слушать книгу", buyAll: "📖 Купить книгу", loose: "Другие главы книги", allTitle: "ВСЕ ГЛАВЫ КНИГИ", crumb: "← Все аудиокниги", crumbHref: "#audiobooks", emptyAll: "В этой книге пока нет глав" }
+    : { item1: "трек", item2: "трека", item5: "треков", vols: "ТОМА", empty: "В этом томе пока нет треков", listenAll: "Слушать всё подряд", buyAll: "💿 Купить альбом", loose: "Другие треки альбома", allTitle: "ВСЕ ТРЕКИ ПРОЕКТА", crumb: "← Все проекты", crumbHref: "#home", emptyAll: "В этом разделе пока нет треков" };
+  const plural = (n) => (n % 10 === 1 && n % 100 !== 11) ? W.item1 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? W.item2 : W.item5;
 
   const volSection = (v, tracks, idxLabel) => {
     const collapsed = state.collapsedVolumes.has(v.id);
@@ -719,7 +781,7 @@ function renderAlbumContent(project, album, showBreadcrumb) {
     return [
       '<section class="vol-section ' + (collapsed ? "collapsed " : "") + (isPlaying ? "now-playing" : "") + '" data-vol-section="' + v.id + '" id="vol-' + v.id + '">',
       '  <div class="vol-section-head">',
-      '    <button type="button" class="vol-section-toggle" data-vol-toggle="' + v.id + '" aria-expanded="' + (!collapsed) + '" title="Свернуть / развернуть список треков">',
+      '    <button type="button" class="vol-section-toggle" data-vol-toggle="' + v.id + '" aria-expanded="' + (!collapsed) + '" title="Свернуть / развернуть список">',
       '      <span class="vol-chevron">' + (collapsed ? "▸" : "▾") + '</span>',
       '      <span class="vol-num">' + esc(idxLabel) + '</span>',
       '      <span class="vol-section-titles">',
@@ -735,7 +797,7 @@ function renderAlbumContent(project, album, showBreadcrumb) {
       '  <div class="vol-section-body' + (collapsed ? " hidden" : "") + '">',
       v.description ? '    <p class="vol-section-desc">' + esc(v.description) + '</p>' : '',
       '    <div class="tracklist">',
-      tracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">В этом томе пока нет треков</div>',
+      tracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">' + W.empty + '</div>',
       '    </div>',
       '  </div>',
       '</section>',
@@ -749,8 +811,8 @@ function renderAlbumContent(project, album, showBreadcrumb) {
     bodyHtml = [
       '<div class="sec-head" style="margin-bottom:12px;">',
       '  <div>',
-      '    <h2 class="sec-title">ТОМА (' + volumes.length + ') · СПИСОК ПОД КАЖДЫМ ТОМОМ</h2>',
-      '    <p class="sec-sub">Под каждым томом — его список треков. Включите любой трек — плеер сам пройдёт по всем томам до конца проекта</p>',
+      '    <h2 class="sec-title">' + W.vols + ' (' + volumes.length + ') · СПИСОК ПОД КАЖДЫМ ТОМОМ</h2>',
+      '    <p class="sec-sub">Под каждым томом — его список ' + (book ? 'глав' : 'треков') + '. Включите люб' + (book ? 'ую главу' : 'ой трек') + ' — плеер сам пройдёт по всем томам до конца ' + (book ? 'книги' : 'проекта') + '</p>',
       '  </div>',
       '  <div style="display:flex;gap:8px;flex-wrap:wrap;">',
       '    <button class="btn-neon btn-sm btn-ghost" id="expandAllVolsBtn">▾ Развернуть все</button>',
@@ -759,26 +821,26 @@ function renderAlbumContent(project, album, showBreadcrumb) {
       '</div>',
       '<div class="vol-sections">',
       volumes.map((v) => volSection(v, allAlbumTracks.filter((t) => t.volume_id === v.id), v.volume_number)).join(""),
-      loose.length ? volSection({ id: "__loose__", title: "Другие треки альбома", price_label: "", description: "" }, loose, "•") : "",
+      loose.length ? volSection({ id: "__loose__", title: W.loose, price_label: "", description: "" }, loose, "•") : "",
       '</div>',
     ].join("\n");
   } else {
     bodyHtml = [
       '<div class="sec-head" style="margin-bottom:12px;">',
       '  <div>',
-      '    <h2 class="sec-title">ВСЕ ТРЕКИ ПРОЕКТА (' + allAlbumTracks.length + ')</h2>',
+      '    <h2 class="sec-title">' + W.allTitle + ' (' + allAlbumTracks.length + ')</h2>',
       '    <p class="sec-sub">Автоматическое непрерывное воспроизведение один за другим</p>',
       '  </div>',
       '</div>',
       '<div class="tracklist">',
-      allAlbumTracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">В этом разделе пока нет треков</div>',
+      allAlbumTracks.map((t) => renderTrackRow(t)).join("") || '<div class="empty-state">' + W.emptyAll + '</div>',
       '</div>',
     ].join("\n");
   }
 
   mainShell.innerHTML = [
     '<div class="breadcrumb">',
-    '  <a href="#home">← Все проекты</a>',
+    '  <a href="' + W.crumbHref + '">' + W.crumb + '</a>',
     (showBreadcrumb && project) ? '  <span>/</span> <a href="#project/' + esc(project.slug) + '">' + esc(project.title) + '</a>' : '',
     '  <span>/</span> <span>' + esc(showBreadcrumb ? album.title : (project?.title || album.title)) + '</span>',
     '</div>',
@@ -787,8 +849,9 @@ function renderAlbumContent(project, album, showBreadcrumb) {
     '  <h1 class="hero-title">' + esc(showBreadcrumb ? album.title : (project?.title || album.title)) + '</h1>',
     '  <p class="hero-sub">' + esc(showBreadcrumb ? album.description : (project?.description || album.description)) + '</p>',
     '  <div class="hero-actions">',
-    '    <button class="btn-neon btn-primary" id="playProjectAllBtn">▶ Слушать всё подряд (' + projectQueue.length + ')</button>',
-    '    <button class="btn-neon btn-ghost" id="buyFullAlbumBtn">💿 Купить альбом · ' + esc(album.price_label || "30$") + '</button>',
+    '    <button class="btn-neon btn-primary" id="playProjectAllBtn">▶ ' + W.listenAll + ' (' + projectQueue.length + ')</button>',
+    (book ? bookmarkButtonHtml(project) : ''),
+    '    <button class="btn-neon btn-ghost" id="buyFullAlbumBtn">' + W.buyAll + ' · ' + esc(album.price_label || "30$") + '</button>',
     album.allow_custom_price !== false ? '    <button class="btn-neon btn-ghost" id="offerPriceAlbumBtn">💬 Предложить свою цену</button>' : '',
     project?.external_url ? '    <a href="' + esc(project.external_url) + '" target="_blank" rel="noopener" class="btn-neon btn-gold-link">🌐 ' + esc(project.external_url_label || "Открыть сайт проекта") + ' ↗</a>' : '',
     '  </div>',
@@ -824,15 +887,16 @@ function renderAlbumContent(project, album, showBreadcrumb) {
     if (!v) return;
     openRequestModal({ type: "buy_volume", itemId: v.id, title: album.title + " — " + v.title, listedPrice: v.price_label || "", allowCustomPrice: true });
   }));
+  mainShell.querySelector("#resumeBookmarkBtn")?.addEventListener("click", () => resumeBookmark(project));
   mainShell.querySelector("#playProjectAllBtn")?.addEventListener("click", () => {
     if (projectQueue.length) playTrackById(projectQueue[0].id, projectQueue);
     else showToast("В этом проекте пока нет загруженных MP3", true);
   });
   mainShell.querySelector("#buyFullAlbumBtn")?.addEventListener("click", () => {
-    openRequestModal({ type: "buy_album", itemId: album.id, title: "Альбом: " + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: album.allow_custom_price !== false });
+    openRequestModal({ type: "buy_album", itemId: album.id, title: (book ? "Книга: " : "Альбом: ") + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: album.allow_custom_price !== false });
   });
   mainShell.querySelector("#offerPriceAlbumBtn")?.addEventListener("click", () => {
-    openRequestModal({ type: "custom_price", itemId: album.id, title: "Альбом: " + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: true, defaultCustomPrice: true });
+    openRequestModal({ type: "custom_price", itemId: album.id, title: (book ? "Книга: " : "Альбом: ") + album.title, listedPrice: album.price_label || "30$", allowCustomPrice: true, defaultCustomPrice: true });
   });
 
   bindTrackRowEvents(mainShell, projectQueue);
@@ -852,14 +916,16 @@ function renderProject(slug) {
   }
 
   const projectQueue = buildProjectQueue(project.id);
+  const book = isBook(project);
   mainShell.innerHTML = `
-    <div class="breadcrumb"><a href="#home">← Все проекты</a> <span>/</span> <span>${esc(project.title)}</span></div>
+    <div class="breadcrumb"><a href="${book ? "#audiobooks" : "#home"}">${book ? "← Все аудиокниги" : "← Все проекты"}</a> <span>/</span> <span>${esc(project.title)}</span></div>
     <section class="hero-card" style="padding:30px;">
       <div class="hero-kicker">${esc(project.badge_text || "ПРОЕКТ 2098")}</div>
       <h1 class="hero-title">${esc(project.title)}</h1>
       <p class="hero-sub">${esc(project.description || project.subtitle)}</p>
       <div class="hero-actions">
-        ${projectQueue.length ? `<button class="btn-neon btn-primary" id="playMultiProjBtn">▶ Слушать весь проект (${projectQueue.length})</button>` : ""}
+        ${projectQueue.length ? `<button class="btn-neon btn-primary" id="playMultiProjBtn">▶ ${book ? "Слушать книгу" : "Слушать весь проект"} (${projectQueue.length})</button>` : ""}
+        ${book ? bookmarkButtonHtml(project) : ""}
         ${project.external_url ? `<a href="${esc(project.external_url)}" target="_blank" rel="noopener" class="btn-neon btn-gold-link">🌐 ${esc(project.external_url_label || "Открыть сайт проекта")} ↗</a>` : ""}
       </div>
     </section>
@@ -900,6 +966,7 @@ function renderProject(slug) {
     </div>
   `;
 
+  mainShell.querySelector("#resumeBookmarkBtn")?.addEventListener("click", () => resumeBookmark(project));
   mainShell.querySelector("#playMultiProjBtn")?.addEventListener("click", () => {
     if (projectQueue.length) playTrackById(projectQueue[0].id, projectQueue);
   });
@@ -995,6 +1062,9 @@ function renderCurrentRoute() {
   if (route === "admin") {
     setActiveNav("admin");
     adminPanel.render(mainShell);
+  } else if (route === "audiobooks") {
+    setActiveNav("audiobooks");
+    renderHome("audiobook");
   } else if (route === "orders") {
     setActiveNav("orders");
     renderOrders();
@@ -1002,13 +1072,14 @@ function renderCurrentRoute() {
     setActiveNav("favorites");
     renderFavorites();
   } else if (route === "project" && param) {
-    setActiveNav("home");
+    const pr = state.projects.find((p) => p.slug === decodeURIComponent(param) || p.id === decodeURIComponent(param));
+    setActiveNav(isBook(pr) ? "audiobooks" : "home");
     renderProject(decodeURIComponent(param));
   } else if (route === "album" && param) {
-    setActiveNav("home");
+    setActiveNav(isBook(projectOfAlbum(decodeURIComponent(param))) ? "audiobooks" : "home");
     renderAlbum(decodeURIComponent(param));
   } else if (route === "track" && param) {
-    setActiveNav("home");
+    setActiveNav(isBook(projectOfTrack(state.tracks.find((x) => x.id === param))) ? "audiobooks" : "home");
     const tr = state.tracks.find((x) => x.id === param);
     if (tr) {
       if (tr.volume_id) state.collapsedVolumes.delete(tr.volume_id);

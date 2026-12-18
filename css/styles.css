@@ -716,3 +716,18 @@ button, input, textarea, select { font-family: inherit; color: inherit; }
   .vol-section-actions { width: 100%; }
   .vol-section-actions .btn-neon { flex: 1; }
 }
+
+/* Audiobook bookmark */
+.btn-bookmark {
+  border-color: var(--accent) !important;
+  color: #fff3df !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 32%, transparent), color-mix(in srgb, var(--accent-2) 28%, transparent)) !important;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 40px color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: bookmarkGlow 2.4s ease-in-out infinite;
+}
+@keyframes bookmarkGlow {
+  0%, 100% { box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 65%, transparent), 0 0 50px color-mix(in srgb, var(--accent) 25%, transparent); }
+}
+.admin-filter-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.admin-filter-pills .btn-neon.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
