@@ -3,21 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>AETHER // 2098 — Нейрозвуковая Вселенная</title>
-  <meta name="description" content="Футуристичная авторская аудио- и видеоплатформа: проекты, многотомные альбомы, частоты сознания, живой DSP-визуализатор и персональные песни на заказ." />
-  <meta name="theme-color" content="#05070f" />
+  <title>AETHER // 2098 — Тёплая Звуковая Вселенная</title>
+  <meta name="description" content="Авторская аудио- и видеоплатформа 2098: проекты, многотомные альбомы, живые звуки природы и глюкофоны, визуализатор и персональные песни на заказ." />
+  <meta name="theme-color" content="#110c08" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- Animated 2098 Cosmic Grid Backdrop -->
+  <!-- Warm 2098 Dune/Bronze Backdrop -->
   <div class="bg-cosmos" aria-hidden="true">
     <div class="bg-orb orb-1"></div>
     <div class="bg-orb orb-2"></div>
     <div class="bg-grid"></div>
   </div>
+  <!-- Living Fireflies & Golden Embers Canvas -->
+  <canvas id="firefliesCanvas" class="fireflies-canvas" aria-hidden="true"></canvas>
 
   <!-- Top Holographic HUD Header -->
   <header class="hud-header">
@@ -49,7 +51,7 @@
         <span class="hide-sm">Команда</span>
       </button>
 
-      <a href="#admin" class="hud-btn admin-btn" data-nav="admin" title="Панель администратора">
+      <a href="#admin" class="hud-btn admin-btn" id="topAdminBtn" data-nav="admin" title="Панель администратора">
         <span>⚙</span>
         <span class="hide-sm">Админка</span>
       </a>
@@ -62,7 +64,7 @@
       <div class="voice-waves"><span></span><span></span><span></span><span></span><span></span></div>
       <div class="voice-hud-text">
         <div class="voice-hud-status" id="voiceHudStatus">Слушаю команду...</div>
-        <div class="voice-hud-hint">Скажите: «играй», «пауза», «следующий», «8D», «дождь», «космос», «заказать песню», «найди...»</div>
+        <div class="voice-hud-hint">Скажите: «играй», «пауза», «следующий», «8D», «дождь», «море», «глюкофон», «птицы», «костёр», «заказать песню»</div>
       </div>
       <button class="icon-btn" id="voiceHudClose" title="Закрыть">✕</button>
     </div>
@@ -76,20 +78,20 @@
     </div>
   </main>
 
-  <!-- Holographic Cinema / Visualizer Stage Modal (Expandable) -->
+  <!-- Holographic Cinema / Visualizer & 14-Sound Nature/Glucophone Mixer Modal -->
   <div class="stage-overlay hidden" id="stageOverlay">
     <div class="stage-panel">
       <div class="stage-topbar">
         <div class="stage-title-wrap">
           <span class="stage-chip" id="stageModeChip">NEBULA 3D</span>
           <h3 id="stageTrackTitle">AETHER // 2098</h3>
-          <span class="stage-sub" id="stageTrackSub">Выберите трек для запуска потока</span>
+          <span class="stage-sub" id="stageTrackSub">Визуализатор, DSP и звуки природы</span>
         </div>
         <div class="stage-actions">
           <div class="viz-switcher" id="vizSwitcher">
             <button class="viz-btn active" data-viz="nebula">Nebula 3D</button>
-            <button class="viz-btn" data-viz="spectrum">Cyber Spectrum</button>
-            <button class="viz-btn" data-viz="wave">Quantum Wave</button>
+            <button class="viz-btn" data-viz="spectrum">Gold Spectrum</button>
+            <button class="viz-btn" data-viz="wave">Amber Wave</button>
             <button class="viz-btn" data-viz="video">Cinema Video</button>
           </div>
           <button class="icon-btn" id="stageCloseBtn" title="Свернуть сцену">✕</button>
@@ -102,15 +104,15 @@
         <div class="stage-watermark">AETHER // 2098 · STREAM ONLY</div>
       </div>
 
-      <!-- Pro DSP & Ambient Sound Mixer Bar -->
-      <div class="dsp-dock">
+      <!-- Pro DSP & 14-Sound Nature / Glucophone Mixer -->
+      <div class="dsp-dock" id="dspDock">
         <div class="dsp-group">
           <span class="dsp-label">EQ ПРЕСЕТ</span>
           <div class="dsp-pills" id="eqPresetBtns">
             <button class="dsp-pill active" data-eq="studio">Studio</button>
             <button class="dsp-pill" data-eq="bass">Bass Boost</button>
             <button class="dsp-pill" data-eq="enigma">Enigma Space</button>
-            <button class="dsp-pill" data-eq="chill">Night Chill</button>
+            <button class="dsp-pill" data-eq="chill">Warm Lounge</button>
           </div>
         </div>
 
@@ -132,14 +134,18 @@
           <span class="sleep-countdown hidden" id="sleepCountdown"></span>
         </div>
 
-        <div class="dsp-group ambient-group">
-          <span class="dsp-label">АТМОСФЕРА (МИКШЕР)</span>
-          <div class="ambient-sliders">
-            <label>🌧 Дождь <input type="range" min="0" max="100" value="0" data-ambient="rain" /></label>
-            <label>🌌 Космос <input type="range" min="0" max="100" value="0" data-ambient="space" /></label>
-            <label>🌊 Океан <input type="range" min="0" max="100" value="0" data-ambient="ocean" /></label>
-            <label>💿 Винил <input type="range" min="0" max="100" value="0" data-ambient="vinyl" /></label>
+        <div class="ambient-section" id="ambientSection">
+          <div class="ambient-head">
+            <div>
+              <span class="dsp-label" style="color:var(--accent);">🌿 МИКШЕР ПРИРОДЫ И ГЛЮКОФОНОВ (14 ЗВУКОВ)</span>
+              <span class="ambient-hint">Можно включать одновременно несколько слоёв — поверх музыки или отдельно</span>
+            </div>
+            <div class="ambient-master-controls">
+              <label class="master-vol-label">Общая громкость <input type="range" id="ambientMasterSlider" min="0" max="100" value="80" /></label>
+              <button type="button" class="dsp-pill" id="ambientResetBtn">Сбросить всё</button>
+            </div>
           </div>
+          <div class="ambient-grid" id="ambientGrid"></div>
         </div>
       </div>
     </div>
@@ -240,10 +246,12 @@
         <button class="play-orb" id="playPauseBtn" title="Воспроизвести / Пауза">▶</button>
         <button class="icon-btn" id="nextBtn" title="Следующий трек">⏭</button>
         <span class="player-time" id="playerTime">0:00 / 0:00</span>
+        <button class="autoplay-pill active hide-sm" id="autoplayLoopBtn" title="Сквозное автопереключение по всем трекам и томам проекта">↻ Автопереход: ВКЛ</button>
       </div>
 
       <div class="player-extras">
-        <button class="chip-btn" id="openStageBtn" title="Открыть 2098 визуализатор, видео и DSP-микшер">🌌 Сцена & DSP</button>
+        <button class="chip-btn" id="openAmbientBtn" title="Звуки природы и глюкофоны (14 слоёв)">🌿 Природа & Глюкофон</button>
+        <button class="chip-btn" id="openStageBtn" title="Открыть визуализатор, видео и EQ">🌌 Сцена</button>
         <button class="chip-btn" id="openLyricsBtn" title="Текст и история трека">📜 Текст</button>
         <button class="chip-btn chip-buy" id="playerDownloadBtn" title="Запросить скачивание трека">⬇ Скачать</button>
         <div class="vol-wrap hide-sm">

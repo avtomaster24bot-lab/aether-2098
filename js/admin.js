@@ -9,6 +9,13 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+function normalizeAdminKey(raw) {
+  return String(raw || "")
+    .replace(/^[\s\uFEFF]*(?:Ключ\s*:\s*)?/i, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim();
+}
+
 function slugify(s) {
   const map = {
     а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"e",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",
@@ -25,18 +32,18 @@ function slugify(s) {
 }
 
 const THEME_PRESETS = [
-  { name: "Cyber Cyan", accent: "#00f0ff", secondary: "#8b5cf6", key: "cyber-cyan" },
-  { name: "Solar Neon", accent: "#f59e0b", secondary: "#ec4899", key: "solar-neon" },
-  { name: "Emerald Quantum", accent: "#10b981", secondary: "#06b6d4", key: "emerald-quantum" },
-  { name: "Crimson Pulse", accent: "#f43f5e", secondary: "#a855f7", key: "crimson-pulse" },
-  { name: "Gold Imperial", accent: "#eab308", secondary: "#f97316", key: "gold-imperial" },
+  { name: "Тёплое Золото", accent: "#e8c088", secondary: "#b87333", key: "warm-gold" },
+  { name: "Песок и Бронза", accent: "#d69b54", secondary: "#8b3a2b", key: "sand-bronze" },
+  { name: "Янтарь и Мёд", accent: "#f0c36d", secondary: "#9c6644", key: "amber-mystic" },
+  { name: "Терракота", accent: "#e08e6d", secondary: "#7c3f2c", key: "terracotta" },
+  { name: "Шампань Эспрессо", accent: "#f5dbb0", secondary: "#8f5629", key: "champagne" },
 ];
 
 export class AetherAdmin {
   constructor({ onDataChanged, onToast }) {
     this.onDataChanged = onDataChanged;
     this.onToast = onToast;
-    this.adminKey = sessionStorage.getItem("aether_admin_key") || "";
+    this.adminKey = localStorage.getItem("aether_admin_key") || sessionStorage.getItem("aether_admin_key") || "";
     this.tab = "projects";
     this.data = null;
     this.editing = { project: null, album: null, volume: null, track: null, orderPkg: null };
@@ -57,8 +64,9 @@ export class AetherAdmin {
         this.data = await adminFetch("/admin/bootstrap", this.adminKey);
       } catch (err) {
         this.adminKey = "";
+        localStorage.removeItem("aether_admin_key");
         sessionStorage.removeItem("aether_admin_key");
-        this.onToast?.("Сессия истекла или неверный ключ: " + err.message, true);
+        this.onToast?.("Требуется повторный вход: " + err.message, true);
         this._renderLogin();
         return;
       }
@@ -74,36 +82,62 @@ export class AetherAdmin {
 
   _renderLogin() {
     this.container.innerHTML = `
-      <div class="admin-shell" style="max-width:480px;margin:40px auto;">
-        <div class="hero-kicker">ДОСТУП ВЛАДЕЛЬЦА // 2098</div>
-        <h2 class="sec-title" style="margin-bottom:10px;">Панель управления AETHER</h2>
-        <p class="sec-sub" style="margin-bottom:20px;">Введите ключ администратора для управления проектами, альбомами, томами, загрузкой аудио/видео и заявками.</p>
+      <div class="admin-shell" style="max-width:500px;margin:36px auto;">
+        <div class="hero-kicker">ДОСТУП ВЛАДЕЛЬЦА // AETHER 2098</div>
+        <h2 class="sec-title" style="margin-bottom:10px;">Панель управления</h2>
+        <p class="sec-sub" style="margin-bottom:20px;">Вставьте ключ администратора (лишние пробелы убираются автоматически) для управления проектами, картинками, ссылками, альбомами, томами, загрузкой аудио/видео и заявками.</p>
         <form id="adminLoginForm" class="holo-form">
           <div class="form-row">
             <label>Ключ администратора</label>
-            <input type="password" id="adminKeyInput" required placeholder="AETHER-2098-XXXX-XXXX-XXXX" autocomplete="current-password" />
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="password" id="adminKeyInput" required placeholder="AETHER-2098-XXXX-XXXX-XXXX" autocomplete="current-password" style="flex:1;" />
+              <button type="button" class="btn-neon btn-sm btn-ghost" id="toggleKeyVisBtn" title="Показать или скрыть ключ">👁</button>
+            </div>
           </div>
-          <button type="submit" class="btn-neon btn-primary">Войти в админку</button>
+          <label class="switch-label">
+            <input type="checkbox" id="rememberKeyChk" checked />
+            <span>Запомнить вход на этом устройстве</span>
+          </label>
+          <button type="submit" class="btn-neon btn-primary" id="adminLoginSubmit">Войти в админку</button>
           <div class="form-status" id="adminLoginStatus"></div>
         </form>
       </div>
     `;
+
+    const inp = this.container.querySelector("#adminKeyInput");
+    const visBtn = this.container.querySelector("#toggleKeyVisBtn");
+    visBtn.addEventListener("click", () => {
+      inp.type = inp.type === "password" ? "text" : "password";
+      visBtn.textContent = inp.type === "password" ? "👁" : "🙈";
+    });
+
     this.container.querySelector("#adminLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const key = this.container.querySelector("#adminKeyInput").value.trim();
+      const key = normalizeAdminKey(inp.value);
       const st = this.container.querySelector("#adminLoginStatus");
+      const btn = this.container.querySelector("#adminLoginSubmit");
+      if (!key) {
+        st.className = "form-status err";
+        st.textContent = "Введите ключ администратора";
+        return;
+      }
+      btn.disabled = true;
       st.className = "form-status";
       st.textContent = "Проверка ключа...";
       try {
         await adminFetch("/admin/verify", key, { method: "POST" });
         this.adminKey = key;
+        if (this.container.querySelector("#rememberKeyChk").checked) {
+          localStorage.setItem("aether_admin_key", key);
+        }
         sessionStorage.setItem("aether_admin_key", key);
         this.data = null;
-        this.onToast?.("Вход в админку выполнен");
+        this.onToast?.("Добро пожаловать в админку!");
         await this.render(this.container);
       } catch (err) {
         st.className = "form-status err";
-        st.textContent = err.message;
+        st.textContent = "Ошибка входа: " + err.message;
+        btn.disabled = false;
       }
     });
   }
@@ -147,6 +181,7 @@ export class AetherAdmin {
     this.container.querySelector("#admLogoutBtn").addEventListener("click", () => {
       this.adminKey = "";
       this.data = null;
+      localStorage.removeItem("aether_admin_key");
       sessionStorage.removeItem("aether_admin_key");
       this._renderLogin();
     });
@@ -160,7 +195,7 @@ export class AetherAdmin {
     else if (this.tab === "settings") this._renderSettingsTab(body);
   }
 
-  // ==================== 1. PROJECTS ====================
+  // ==================== 1. PROJECTS (with Cover Upload Preview & External URL) ====================
   _renderProjectsTab(el) {
     const p = this.editing.project;
     el.innerHTML = `
@@ -168,31 +203,57 @@ export class AetherAdmin {
         <div class="admin-box">
           <h3 style="margin-bottom:14px;">${p ? "Редактировать проект" : "Новый проект"}</h3>
           <form id="projForm" class="holo-form">
-            <div class="form-row"><label>Название проекта *</label><input type="text" name="title" required value="${esc(p?.title || "")}" placeholder="ENIGMA // ЧАСТОТЫ" /></div>
-            <div class="form-row"><label>Подзаголовок</label><input type="text" name="subtitle" value="${esc(p?.subtitle || "")}" placeholder="Краткий слоган проекта" /></div>
+            <div class="form-row"><label>Название проекта *</label><input type="text" name="title" required value="${esc(p?.title || "")}" placeholder="ПРО ФЕДОТА-СТРЕЛЬЦА" /></div>
+            <div class="form-row"><label>Подзаголовок</label><input type="text" name="subtitle" value="${esc(p?.subtitle || "")}" placeholder="Музыкальная сказка · 5 томов" /></div>
             <div class="form-row"><label>Описание</label><textarea name="description" rows="3">${esc(p?.description || "")}</textarea></div>
+
+            <!-- Prominent Cover Image Upload with Preview -->
+            <div class="form-row">
+              <label>🖼 Картинка / Обложка проекта</label>
+              <div class="cover-preview-box">
+                <div class="cover-preview-thumb" id="projCoverThumb">
+                  ${p?.cover_url ? `<img src="${esc(p.cover_url)}" alt="" />` : "Нет фото"}
+                </div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+                  <button type="button" class="btn-neon btn-sm btn-gold-link" id="projCoverPickBtn">⬆ Загрузить картинку с устройства</button>
+                  <input type="file" id="projCoverFile" accept="image/*" class="hidden" />
+                  <span id="projCoverStatus" style="font-size:0.74rem;color:var(--muted);">JPG, PNG, WebP · загружается в Supabase Storage</span>
+                </div>
+              </div>
+              <input type="url" name="cover_url" id="projCoverUrl" value="${esc(p?.cover_url || "")}" placeholder="или вставьте прямую ссылку https://..." />
+            </div>
+
+            <!-- External Site Link -->
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label>🌐 Ссылка на сайт проекта (необязательно)</label>
+                <input type="url" name="external_url" value="${esc(p?.external_url || "")}" placeholder="https://avtomaster24bot-lab.github.io/..." />
+              </div>
+              <div class="form-row">
+                <label>Текст кнопки ссылки</label>
+                <input type="text" name="external_url_label" value="${esc(p?.external_url_label || "Открыть сайт проекта")}" />
+              </div>
+            </div>
+
             <div class="form-grid-2">
               <div class="form-row"><label>Бейдж (на обложке)</label><input type="text" name="badge_text" value="${esc(p?.badge_text || "2098")}" /></div>
               <div class="form-row"><label>Порядок (sort)</label><input type="number" name="sort_order" value="${p?.sort_order ?? 0}" /></div>
             </div>
+
             <div class="form-row">
-              <label>Цветовая тема проекта</label>
+              <label>Тёплая цветовая палитра проекта</label>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                ${THEME_PRESETS.map((t) => `<button type="button" class="btn-neon btn-sm preset-btn" data-a="${t.accent}" data-s="${t.secondary}" data-k="${t.key}" style="border-color:${t.accent};">${t.name}</button>`).join("")}
+                ${THEME_PRESETS.map((t) => `<button type="button" class="btn-neon btn-sm preset-btn" data-a="${t.accent}" data-s="${t.secondary}" style="border-color:${t.accent};">${t.name}</button>`).join("")}
               </div>
               <div class="form-grid-2">
-                <input type="color" name="accent_color" value="${esc(p?.accent_color || "#00f0ff")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" />
-                <input type="color" name="secondary_color" value="${esc(p?.secondary_color || "#8b5cf6")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" />
+                <input type="color" name="accent_color" value="${esc(p?.accent_color || "#e8c088")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" />
+                <input type="color" name="secondary_color" value="${esc(p?.secondary_color || "#b87333")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" />
               </div>
             </div>
-            <div class="form-row">
-              <label>Обложка проекта (URL или загрузить файл)</label>
-              <input type="url" name="cover_url" id="projCoverUrl" value="${esc(p?.cover_url || "")}" placeholder="https://..." />
-              <input type="file" id="projCoverFile" accept="image/*" style="font-size:0.8rem;" />
-            </div>
+
             <label class="switch-label"><input type="checkbox" name="is_published" ${p?.is_published !== false ? "checked" : ""} /> <span>Опубликован на витрине</span></label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="submit" class="btn-neon btn-primary">${p ? "Сохранить" : "Создать проект"}</button>
+              <button type="submit" class="btn-neon btn-primary">${p ? "Сохранить проект" : "Создать проект"}</button>
               ${p ? `<button type="button" class="btn-neon btn-ghost" id="projCancelBtn">Отмена</button>` : ""}
             </div>
           </form>
@@ -201,10 +262,16 @@ export class AetherAdmin {
         <div class="admin-list">
           ${this.data.projects.map((item) => `
             <div class="admin-item" style="border-left:4px solid ${esc(item.accent_color)};">
-              <div>
-                <strong>${esc(item.title)}</strong> <span class="meta-tag">${esc(item.badge_text)}</span>
-                ${item.is_published ? "" : `<span class="meta-tag" style="color:var(--danger);">Скрыт</span>`}
-                <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">${esc(item.subtitle)}</div>
+              <div style="display:flex;align-items:center;gap:12px;min-width:220px;flex:1;">
+                <div class="cover-preview-thumb" style="width:64px;height:42px;">
+                  ${item.cover_url ? `<img src="${esc(item.cover_url)}" alt="" />` : "◈"}
+                </div>
+                <div>
+                  <strong>${esc(item.title)}</strong> <span class="meta-tag">${esc(item.badge_text)}</span>
+                  ${item.is_published ? "" : `<span class="meta-tag" style="color:var(--danger);">Скрыт</span>`}
+                  <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">${esc(item.subtitle)}</div>
+                  ${item.external_url ? `<div style="font-size:0.74rem;color:var(--accent);margin-top:2px;">🌐 ${esc(item.external_url)}</div>` : ""}
+                </div>
               </div>
               <div style="display:flex;gap:6px;">
                 <button class="btn-neon btn-sm btn-ghost edit-proj" data-id="${item.id}">Изменить</button>
@@ -223,16 +290,35 @@ export class AetherAdmin {
         form.secondary_color.value = b.dataset.s;
       });
     });
-    el.querySelector("#projCoverFile").addEventListener("change", async (e) => {
+
+    const coverUrlInp = el.querySelector("#projCoverUrl");
+    const coverThumb = el.querySelector("#projCoverThumb");
+    const coverFile = el.querySelector("#projCoverFile");
+    const coverStatus = el.querySelector("#projCoverStatus");
+
+    el.querySelector("#projCoverPickBtn").addEventListener("click", () => coverFile.click());
+    coverUrlInp.addEventListener("input", () => {
+      const u = coverUrlInp.value.trim();
+      coverThumb.innerHTML = u ? `<img src="${esc(u)}" alt="" />` : "Нет фото";
+    });
+    coverFile.addEventListener("change", async (e) => {
       const f = e.target.files[0];
       if (!f) return;
       try {
-        this.onToast?.("Загрузка обложки...");
-        const url = await adminUploadFile(f, "covers", this.adminKey);
-        el.querySelector("#projCoverUrl").value = url;
-        this.onToast?.("Обложка загружена!");
-      } catch (err) { this.onToast?.(err.message, true); }
+        coverStatus.textContent = "Загрузка картинки 0%...";
+        const url = await adminUploadFile(f, "covers", this.adminKey, (pct) => {
+          coverStatus.textContent = `Загрузка картинки ${pct}%...`;
+        });
+        coverUrlInp.value = url;
+        coverThumb.innerHTML = `<img src="${esc(url)}" alt="" />`;
+        coverStatus.textContent = "✓ Картинка загружена! Нажмите «Сохранить проект».";
+        this.onToast?.("Обложка проекта загружена!");
+      } catch (err) {
+        coverStatus.textContent = "Ошибка: " + err.message;
+        this.onToast?.(err.message, true);
+      }
     });
+
     el.querySelector("#projCancelBtn")?.addEventListener("click", () => { this.editing.project = null; this._renderDashboard(); });
 
     form.addEventListener("submit", async (e) => {
@@ -248,6 +334,8 @@ export class AetherAdmin {
         accent_color: fd.get("accent_color").toString(),
         secondary_color: fd.get("secondary_color").toString(),
         cover_url: fd.get("cover_url").toString().trim(),
+        external_url: fd.get("external_url").toString().trim(),
+        external_url_label: fd.get("external_url_label").toString().trim() || "Открыть сайт проекта",
         is_published: form.is_published.checked,
       };
       try {
@@ -289,16 +377,16 @@ export class AetherAdmin {
           <h3 style="margin-bottom:14px;">${a ? "Редактировать альбом" : "Новый альбом"}</h3>
           <form id="albumForm" class="holo-form">
             <div class="form-row"><label>Проект *</label><select name="project_id" required>${projOptions}</select></div>
-            <div class="form-row"><label>Название альбома *</label><input type="text" name="title" required value="${esc(a?.title || "")}" placeholder="Карта Сознания · Хроники" /></div>
+            <div class="form-row"><label>Название альбома *</label><input type="text" name="title" required value="${esc(a?.title || "")}" placeholder="Название альбома" /></div>
             <div class="form-row"><label>Описание</label><textarea name="description" rows="2">${esc(a?.description || "")}</textarea></div>
             <div class="form-grid-3">
-              <div class="form-row"><label>Жанр</label><input type="text" name="genre" value="${esc(a?.genre || "")}" placeholder="Enigma" /></div>
-              <div class="form-row"><label>Настроение</label><input type="text" name="mood" value="${esc(a?.mood || "")}" placeholder="Поток" /></div>
-              <div class="form-row"><label>Частота</label><input type="text" name="frequency_tag" value="${esc(a?.frequency_tag || "")}" placeholder="528 Гц" /></div>
+              <div class="form-row"><label>Жанр</label><input type="text" name="genre" value="${esc(a?.genre || "")}" /></div>
+              <div class="form-row"><label>Настроение</label><input type="text" name="mood" value="${esc(a?.mood || "")}" /></div>
+              <div class="form-row"><label>Частота / Тег</label><input type="text" name="frequency_tag" value="${esc(a?.frequency_tag || "")}" /></div>
             </div>
             <div class="form-grid-2">
-              <div class="form-row"><label>Цена альбома (текст)</label><input type="text" name="price_label" value="${esc(a?.price_label || "4 900 ₸")}" /></div>
-              <div class="form-row"><label>Год</label><input type="number" name="year" value="${a?.year || 2098}" /></div>
+              <div class="form-row"><label>Цена альбома</label><input type="text" name="price_label" value="${esc(a?.price_label || "4 900 ₸")}" /></div>
+              <div class="form-row"><label>Год</label><input type="number" name="year" value="${a?.year || 2026}" /></div>
             </div>
             <div class="form-row">
               <label>Обложка альбома (URL или файл)</label>
@@ -355,7 +443,7 @@ export class AetherAdmin {
               <form id="volForm" class="holo-form" style="margin-bottom:14px;">
                 <div class="form-grid-3">
                   <div class="form-row"><label>№ тома</label><input type="number" name="volume_number" value="${vols.length + 1}" required /></div>
-                  <div class="form-row"><label>Название тома *</label><input type="text" name="title" required placeholder="Том III — Свет" /></div>
+                  <div class="form-row"><label>Название тома *</label><input type="text" name="title" required placeholder="Том VI — ..." /></div>
                   <div class="form-row"><label>Цена тома</label><input type="text" name="price_label" value="1 900 ₸" /></div>
                 </div>
                 <div class="form-row"><label>Описание тома</label><input type="text" name="description" placeholder="Краткое описание тома..." /></div>
@@ -399,7 +487,7 @@ export class AetherAdmin {
         frequency_tag: fd.get("frequency_tag").toString().trim(),
         price_label: priceLabel,
         price_kzt: parseInt(priceLabel.replace(/[^0-9]/g, ""), 10) || 0,
-        year: Number(fd.get("year")) || 2098,
+        year: Number(fd.get("year")) || 2026,
         cover_url: fd.get("cover_url").toString().trim(),
         use_volumes: form.use_volumes.checked,
         allow_custom_price: form.allow_custom_price.checked,
@@ -492,7 +580,6 @@ export class AetherAdmin {
     el.innerHTML = `
       <div class="admin-split">
         <div style="display:flex;flex-direction:column;gap:16px;">
-          <!-- Batch Multi-File Drag & Drop Uploader -->
           <div class="admin-box">
             <h3 style="margin-bottom:8px;">⚡ Массовая загрузка (до 30+ аудио/видео)</h3>
             <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;">Выберите альбом и (если нужно) том — перетащите сразу 1, 15 или 30 файлов MP3/WAV/M4A/MP4.</p>
@@ -501,7 +588,7 @@ export class AetherAdmin {
               <div class="form-row"><label>Том (если включён у альбома)</label><select id="batchVolSelect">${buildVolOpts(defaultAlbumId, "")}</select></div>
               <div class="form-grid-2">
                 <div class="form-row"><label>Цена за трек</label><input type="text" id="batchPriceInput" value="500 ₸" /></div>
-                <div class="form-row"><label>Исполнитель</label><input type="text" id="batchArtistInput" value="AETHER // 2098" /></div>
+                <div class="form-row"><label>Исполнитель</label><input type="text" id="batchArtistInput" value="Fedot Mag Music" /></div>
               </div>
               <div class="dropzone" id="batchDropzone">
                 <div style="font-size:1.6rem;margin-bottom:6px;">☁️</div>
@@ -516,7 +603,6 @@ export class AetherAdmin {
             </div>
           </div>
 
-          <!-- Single Track Form -->
           <div class="admin-box">
             <h3 style="margin-bottom:12px;">${t ? "Редактировать трек" : "Добавить трек вручную / по URL"}</h3>
             <form id="trackForm" class="holo-form">
@@ -527,7 +613,7 @@ export class AetherAdmin {
                 <div class="form-row"><label>№ трека</label><input type="number" name="track_number" value="${t?.track_number ?? (filteredTracks.length + 1)}" /></div>
               </div>
               <div class="form-grid-2">
-                <div class="form-row"><label>Исполнитель</label><input type="text" name="artist" value="${esc(t?.artist || "AETHER // 2098")}" /></div>
+                <div class="form-row"><label>Исполнитель</label><input type="text" name="artist" value="${esc(t?.artist || "Fedot Mag Music")}" /></div>
                 <div class="form-row"><label>Тип медиа</label>
                   <select name="media_type">
                     <option value="audio" ${t?.media_type !== "video" ? "selected" : ""}>Аудио</option>
@@ -547,7 +633,7 @@ export class AetherAdmin {
               </div>
               <div class="form-grid-3">
                 <div class="form-row"><label>Цена</label><input type="text" name="price_label" value="${esc(t?.price_label || "500 ₸")}" /></div>
-                <div class="form-row"><label>Частота</label><input type="text" name="frequency_tag" value="${esc(t?.frequency_tag || "")}" placeholder="528 Гц" /></div>
+                <div class="form-row"><label>Частота / Тег</label><input type="text" name="frequency_tag" value="${esc(t?.frequency_tag || "")}" /></div>
                 <div class="form-row"><label>Превью (сек)</label><input type="number" name="preview_duration_sec" value="${t?.preview_duration_sec ?? 30}" /></div>
               </div>
               <div class="form-row"><label>Текст песни / история</label><textarea name="lyrics" rows="3">${esc(t?.lyrics || "")}</textarea></div>
@@ -559,7 +645,6 @@ export class AetherAdmin {
           </div>
         </div>
 
-        <!-- Track List -->
         <div>
           <div class="form-row" style="margin-bottom:12px;">
             <select id="filterTrackAlbum">
@@ -576,13 +661,14 @@ export class AetherAdmin {
                   <div>
                     <strong>#${tr.track_number} ${esc(tr.title)}</strong>
                     ${tr.media_type === "video" ? `<span class="track-type-pill">VIDEO</span>` : ""}
+                    ${!tr.audio_url && !tr.video_url ? `<span class="meta-tag" style="color:var(--danger);">Нет MP3</span>` : ""}
                     <span class="meta-tag">${esc(alb?.title || "—")}</span>
                     ${vol ? `<span class="meta-tag">Том ${vol.volume_number}</span>` : ""}
                     <span class="meta-tag">${esc(tr.price_label)}</span>
                     <span class="meta-tag">▶ ${tr.plays_count || 0}</span>
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn-neon btn-sm btn-ghost tg-pub-track" data-id="${tr.id}" title="Опубликовать тизер в Telegram-канал">📢 В канал</button>
+                    <button class="btn-neon btn-sm btn-ghost tg-pub-track" data-id="${tr.id}">📢 В канал</button>
                     <button class="btn-neon btn-sm btn-ghost edit-tr" data-id="${tr.id}">Изменить</button>
                     <button class="btn-neon btn-sm btn-danger del-tr" data-id="${tr.id}">Удалить</button>
                   </div>
@@ -594,46 +680,32 @@ export class AetherAdmin {
       </div>
     `;
 
-    // Sync volume dropdowns on album change
     const batchAlb = el.querySelector("#batchAlbumSelect");
     const batchVol = el.querySelector("#batchVolSelect");
     batchAlb.addEventListener("change", () => { batchVol.innerHTML = buildVolOpts(batchAlb.value, ""); });
-
     const trAlb = el.querySelector("#trAlbumSel");
     const trVol = el.querySelector("#trVolSel");
     trAlb.addEventListener("change", () => { trVol.innerHTML = buildVolOpts(trAlb.value, ""); });
+    el.querySelector("#filterTrackAlbum").addEventListener("change", (e) => { this.trackFilterAlbum = e.target.value; this._renderDashboard(); });
 
-    el.querySelector("#filterTrackAlbum").addEventListener("change", (e) => {
-      this.trackFilterAlbum = e.target.value;
-      this._renderDashboard();
-    });
-
-    // Batch upload handler
     const dz = el.querySelector("#batchDropzone");
     const fileIn = el.querySelector("#batchFileInput");
     dz.addEventListener("click", () => fileIn.click());
     dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
     dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-    dz.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dz.classList.remove("dragover");
-      if (e.dataTransfer.files?.length) handleBatchFiles(Array.from(e.dataTransfer.files));
-    });
-    fileIn.addEventListener("change", () => {
-      if (fileIn.files?.length) handleBatchFiles(Array.from(fileIn.files));
-    });
+    dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer.files?.length) handleBatchFiles(Array.from(e.dataTransfer.files)); });
+    fileIn.addEventListener("change", () => { if (fileIn.files?.length) handleBatchFiles(Array.from(fileIn.files)); });
 
     const handleBatchFiles = async (files) => {
       const albumId = batchAlb.value;
       if (!albumId) { this.onToast?.("Сначала создайте альбом", true); return; }
       const volId = batchVol.value || null;
       const priceLabel = el.querySelector("#batchPriceInput").value.trim() || "500 ₸";
-      const artist = el.querySelector("#batchArtistInput").value.trim() || "AETHER // 2098";
+      const artist = el.querySelector("#batchArtistInput").value.trim() || "Fedot Mag Music";
       const wrap = el.querySelector("#batchProgressWrap");
       const label = el.querySelector("#batchProgressLabel");
       const bar = el.querySelector("#batchProgressBar");
       wrap.classList.remove("hidden");
-
       const existingCount = this.data.tracks.filter((x) => x.album_id === albumId && (volId ? x.volume_id === volId : true)).length;
       let done = 0;
 
@@ -644,32 +716,21 @@ export class AetherAdmin {
         label.textContent = `Загрузка ${i + 1}/${files.length}: ${f.name}`;
         try {
           const url = await adminUploadFile(f, isVideo ? "video" : "audio", this.adminKey, (pct) => {
-            const totalPct = Math.round(((i + pct / 100) / files.length) * 100);
-            bar.style.width = totalPct + "%";
+            bar.style.width = Math.round(((i + pct / 100) / files.length) * 100) + "%";
           });
           await adminFetch("/admin/crud", this.adminKey, {
             method: "POST",
             body: {
-              entity: "tracks",
-              action: "create",
+              entity: "tracks", action: "create",
               data: {
-                album_id: albumId,
-                volume_id: volId,
-                track_number: existingCount + i + 1,
-                title: cleanTitle,
-                artist,
-                media_type: isVideo ? "video" : "audio",
-                audio_url: url,
-                video_url: isVideo ? url : "",
-                price_label: priceLabel,
-                is_published: true,
+                album_id: albumId, volume_id: volId, track_number: existingCount + i + 1,
+                title: cleanTitle, artist, media_type: isVideo ? "video" : "audio",
+                audio_url: url, video_url: isVideo ? url : "", price_label: priceLabel, is_published: true,
               },
             },
           });
           done++;
-        } catch (err) {
-          this.onToast?.(`Ошибка ${f.name}: ${err.message}`, true);
-        }
+        } catch (err) { this.onToast?.(`Ошибка ${f.name}: ${err.message}`, true); }
       }
       bar.style.width = "100%";
       label.textContent = `Загружено ${done} из ${files.length} файлов!`;
@@ -677,14 +738,10 @@ export class AetherAdmin {
       await this.reload();
     };
 
-    // Single track file uploads
     el.querySelector("#trAudioFile").addEventListener("change", async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try {
-        this.onToast?.("Загрузка аудио...");
-        el.querySelector("#trAudioUrl").value = await adminUploadFile(f, "audio", this.adminKey);
-        this.onToast?.("Аудио загружено!");
-      } catch (err) { this.onToast?.(err.message, true); }
+      try { this.onToast?.("Загрузка аудио..."); el.querySelector("#trAudioUrl").value = await adminUploadFile(f, "audio", this.adminKey); this.onToast?.("Аудио загружено!"); }
+      catch (err) { this.onToast?.(err.message, true); }
     });
     el.querySelector("#trVideoFile").addEventListener("change", async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -706,7 +763,7 @@ export class AetherAdmin {
         volume_id: fd.get("volume_id").toString() || null,
         track_number: Number(fd.get("track_number")) || 1,
         title: fd.get("title").toString().trim(),
-        artist: fd.get("artist").toString().trim() || "AETHER // 2098",
+        artist: fd.get("artist").toString().trim() || "Fedot Mag Music",
         media_type: fd.get("media_type").toString(),
         audio_url: fd.get("audio_url").toString().trim(),
         video_url: fd.get("video_url").toString().trim(),
@@ -733,24 +790,14 @@ export class AetherAdmin {
     }));
     el.querySelectorAll(".del-tr").forEach((b) => b.addEventListener("click", async () => {
       if (!confirm("Удалить этот трек?")) return;
-      try {
-        await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "tracks", action: "delete", id: b.dataset.id } });
-        this.onToast?.("Трек удалён");
-        await this.reload();
-      } catch (err) { this.onToast?.(err.message, true); }
+      try { await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "tracks", action: "delete", id: b.dataset.id } }); this.onToast?.("Трек удалён"); await this.reload(); }
+      catch (err) { this.onToast?.(err.message, true); }
     }));
     el.querySelectorAll(".tg-pub-track").forEach((b) => b.addEventListener("click", async () => {
       try {
-        const res = await adminFetch("/admin/telegram-preview", this.adminKey, {
-          method: "POST",
-          body: { track_id: b.dataset.id, site_url: SITE_PUBLIC_URL },
-        });
-        if (res.sent) {
-          this.onToast?.("Тизер опубликован в Telegram-канал!");
-        } else {
-          await navigator.clipboard?.writeText(res.caption.replace(/<[^>]+>/g, "")).catch(() => {});
-          this.onToast?.(res.note || "Текст тизера скопирован в буфер обмена");
-        }
+        const res = await adminFetch("/admin/telegram-preview", this.adminKey, { method: "POST", body: { track_id: b.dataset.id, site_url: SITE_PUBLIC_URL } });
+        if (res.sent) this.onToast?.("Тизер опубликован в Telegram-канал!");
+        else { await navigator.clipboard?.writeText(res.caption.replace(/<[^>]+>/g, "")).catch(() => {}); this.onToast?.(res.note || "Текст тизера скопирован"); }
       } catch (err) { this.onToast?.(err.message, true); }
     }));
   }
@@ -773,7 +820,7 @@ export class AetherAdmin {
             <div class="form-row"><label>Идеи (каждая с новой строки)</label><textarea name="ideas" rows="4">${esc((o?.ideas || []).join("\n"))}</textarea></div>
             <div class="form-grid-2">
               <div class="form-row"><label>Срок</label><input type="text" name="turnaround" value="${esc(o?.turnaround || "2–3 дня")}" /></div>
-              <div class="form-row"><label>Цвет акцента</label><input type="color" name="accent_color" value="${esc(o?.accent_color || "#00f0ff")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" /></div>
+              <div class="form-row"><label>Цвет акцента</label><input type="color" name="accent_color" value="${esc(o?.accent_color || "#e8c088")}" style="height:38px;width:100%;border-radius:8px;border:1px solid var(--border);background:transparent;" /></div>
             </div>
             <div style="display:flex;gap:8px;">
               <button type="submit" class="btn-neon btn-primary">${o ? "Сохранить" : "Добавить тему"}</button>
@@ -822,17 +869,11 @@ export class AetherAdmin {
         await this.reload();
       } catch (err) { this.onToast?.(err.message, true); }
     });
-    el.querySelectorAll(".edit-ord").forEach((b) => b.addEventListener("click", () => {
-      this.editing.orderPkg = this.data.order_packages.find((x) => x.id === b.dataset.id);
-      this._renderDashboard();
-    }));
+    el.querySelectorAll(".edit-ord").forEach((b) => b.addEventListener("click", () => { this.editing.orderPkg = this.data.order_packages.find((x) => x.id === b.dataset.id); this._renderDashboard(); }));
     el.querySelectorAll(".del-ord").forEach((b) => b.addEventListener("click", async () => {
       if (!confirm("Удалить тему?")) return;
-      try {
-        await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "order_packages", action: "delete", id: b.dataset.id } });
-        this.onToast?.("Удалено");
-        await this.reload();
-      } catch (err) { this.onToast?.(err.message, true); }
+      try { await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "order_packages", action: "delete", id: b.dataset.id } }); this.onToast?.("Удалено"); await this.reload(); }
+      catch (err) { this.onToast?.(err.message, true); }
     }));
   }
 
@@ -845,9 +886,7 @@ export class AetherAdmin {
       custom_price: "💬 Своя цена",
       custom_order: "✨ Заказ песни/альбома",
     };
-    const list = this.reqFilterStatus === "all"
-      ? this.data.requests
-      : this.data.requests.filter((r) => r.status === this.reqFilterStatus);
+    const list = this.reqFilterStatus === "all" ? this.data.requests : this.data.requests.filter((r) => r.status === this.reqFilterStatus);
 
     el.innerHTML = `
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
@@ -870,9 +909,7 @@ export class AetherAdmin {
                   ${r.offered_price ? `<span class="meta-tag" style="color:var(--accent);">Предложено: ${esc(r.offered_price)}</span>` : ""}
                   ${r.telegram_sent ? `<span class="meta-tag" style="color:var(--success);">✓ В Telegram</span>` : ""}
                 </div>
-                <div style="font-size:0.84rem;margin-top:6px;">
-                  <strong>${esc(r.customer_name || "Клиент")}</strong> · Контакт: <strong>${esc(r.customer_contact)}</strong>
-                </div>
+                <div style="font-size:0.84rem;margin-top:6px;"><strong>${esc(r.customer_name || "Клиент")}</strong> · Контакт: <strong>${esc(r.customer_contact)}</strong></div>
                 ${r.comment ? `<div style="font-size:0.82rem;color:var(--muted);margin-top:4px;white-space:pre-wrap;">${esc(r.comment)}</div>` : ""}
                 <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-top:6px;">${new Date(r.created_at).toLocaleString("ru-RU")}</div>
               </div>
@@ -892,24 +929,15 @@ export class AetherAdmin {
       </div>
     `;
 
-    el.querySelectorAll(".req-flt").forEach((b) => b.addEventListener("click", () => {
-      this.reqFilterStatus = b.dataset.st;
-      this._renderDashboard();
-    }));
+    el.querySelectorAll(".req-flt").forEach((b) => b.addEventListener("click", () => { this.reqFilterStatus = b.dataset.st; this._renderDashboard(); }));
     el.querySelectorAll(".req-status-sel").forEach((s) => s.addEventListener("change", async () => {
-      try {
-        await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "requests", action: "update", id: s.dataset.id, data: { status: s.value } } });
-        this.onToast?.("Статус обновлён");
-        await this.reload();
-      } catch (err) { this.onToast?.(err.message, true); }
+      try { await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "requests", action: "update", id: s.dataset.id, data: { status: s.value } } }); this.onToast?.("Статус обновлён"); await this.reload(); }
+      catch (err) { this.onToast?.(err.message, true); }
     }));
     el.querySelectorAll(".del-req").forEach((b) => b.addEventListener("click", async () => {
       if (!confirm("Удалить заявку?")) return;
-      try {
-        await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "requests", action: "delete", id: b.dataset.id } });
-        this.onToast?.("Заявка удалена");
-        await this.reload();
-      } catch (err) { this.onToast?.(err.message, true); }
+      try { await adminFetch("/admin/crud", this.adminKey, { method: "POST", body: { entity: "requests", action: "delete", id: b.dataset.id } }); this.onToast?.("Заявка удалена"); await this.reload(); }
+      catch (err) { this.onToast?.(err.message, true); }
     }));
   }
 
@@ -974,23 +1002,21 @@ export class AetherAdmin {
       };
       const tok = fd.get("telegram_bot_token").toString().trim();
       if (tok) body.telegram_bot_token = tok;
-      const newKey = fd.get("new_admin_key").toString().trim();
+      const newKey = normalizeAdminKey(fd.get("new_admin_key"));
       if (newKey) body.new_admin_key = newKey;
 
       try {
         await adminFetch("/admin/settings", this.adminKey, { method: "POST", body });
         if (newKey) {
           this.adminKey = newKey;
+          localStorage.setItem("aether_admin_key", newKey);
           sessionStorage.setItem("aether_admin_key", newKey);
         }
         st.className = "form-status ok";
         st.textContent = "Настройки сохранены!";
         this.onToast?.("Настройки сохранены");
         await this.reload();
-      } catch (err) {
-        st.className = "form-status err";
-        st.textContent = err.message;
-      }
+      } catch (err) { st.className = "form-status err"; st.textContent = err.message; }
     });
 
     el.querySelector("#tgTestBtn").addEventListener("click", async () => {
@@ -999,17 +1025,11 @@ export class AetherAdmin {
       try {
         const res = await adminFetch("/admin/telegram-test", this.adminKey, {
           method: "POST",
-          body: {
-            chat_id: form.telegram_chat_id.value.trim(),
-            telegram_bot_token: form.telegram_bot_token.value.trim() || undefined,
-          },
+          body: { chat_id: form.telegram_chat_id.value.trim(), telegram_bot_token: form.telegram_bot_token.value.trim() || undefined },
         });
         st.className = "form-status ok";
         st.textContent = res.ok ? "Тестовое сообщение отправлено в Telegram!" : (res.error || "Ошибка");
-      } catch (err) {
-        st.className = "form-status err";
-        st.textContent = err.message;
-      }
+      } catch (err) { st.className = "form-status err"; st.textContent = err.message; }
     });
   }
 }
