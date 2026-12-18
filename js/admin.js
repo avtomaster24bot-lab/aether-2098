@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js?v=20261218e";
-import { SITE_PUBLIC_URL } from "./config.js?v=20261218e";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261218f";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261218f";
 
 function esc(s) {
   return String(s ?? "")
@@ -1075,7 +1075,7 @@ export class AetherAdmin {
           ${s.telegram_chat_id ? "" : `<div class="form-status err" style="margin-bottom:8px;">⚠️ Chat ID не указан: откройте @HermesAvtomaster24Bot в Telegram, нажмите «Запустить» (/start), затем нажмите «Найти мой Chat ID».</div>`}
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
             <button type="button" class="btn-neon btn-sm btn-ghost" id="tgFindChatBtn">🔎 Найти мой Chat ID</button>
-            <span class="sec-sub" style="font-size:0.8rem;">Сначала напишите боту @HermesAvtomaster24Bot команду /start</span>
+            <span class="sec-sub" style="font-size:0.8rem;">${s.telegram_chat_id ? "✓ Ваш Telegram подключён — заявки приходят в @HermesAvtomaster24Bot. Ключ админки можно сменить там командой <code>/key НОВЫЙ_КЛЮЧ</code>." : "Сначала напишите боту @HermesAvtomaster24Bot команду /start"}</span>
           </div>
           <div class="form-grid-3">
             <div class="form-row"><label>Ваш Telegram username (без @)</label><input type="text" name="telegram_username" value="${esc(s.telegram_username || "GrifRift555")}" /></div>
@@ -1143,12 +1143,14 @@ export class AetherAdmin {
         const res = await adminFetch("/admin/telegram-find-chat", this.adminKey, { method: "POST", body: {} });
         form.telegram_chat_id.value = res.chat_id;
         st.className = "form-status ok";
-        st.textContent = "Chat ID найден и сохранён: " + res.chat_id + (res.chat?.username ? " (@" + res.chat.username + ")" : "") + ". Нажмите «Отправить тест в Telegram».";
+        st.textContent = res.already_connected
+          ? "✓ Ваш Telegram уже подключён (Chat ID " + res.chat_id + "). Заявки приходят в @HermesAvtomaster24Bot."
+          : "Chat ID найден и сохранён: " + res.chat_id + (res.chat?.username ? " (@" + res.chat.username + ")" : "") + ". Нажмите «Отправить тест в Telegram».";
       } catch (err) {
         st.className = "form-status err";
         const msg = err.message || "";
         st.textContent = msg === "no_messages" ? "Сообщений боту пока нет. Откройте @HermesAvtomaster24Bot, нажмите «Запустить» (/start) и снова нажмите «Найти мой Chat ID»."
-          : msg === "webhook" ? "На боте установлен webhook другого сервиса — впишите Chat ID вручную."
+          : msg === "webhook" ? "Бот работает в режиме webhook, а Chat ID ещё не задан — впишите Chat ID вручную."
           : msg;
       }
     });

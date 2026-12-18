@@ -1,0 +1,37 @@
+name: "🔑 Сменить ключ админки (AETHER 2098)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      new_key:
+        description: "Новый ключ администратора (минимум 4 символа)"
+        required: true
+        type: string
+
+jobs:
+  set-admin-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Сменить ключ админки
+        env:
+          NEW_KEY: ${{ inputs.new_key }}
+          RESET_TOKEN: ${{ secrets.AETHER_RESET_TOKEN }}
+        run: |
+          echo "::add-mask::$NEW_KEY"
+          if [ -z "$RESET_TOKEN" ]; then
+            echo "Секрет AETHER_RESET_TOKEN не задан в репозитории."
+            exit 1
+          fi
+          BODY=$(NEW_KEY="$NEW_KEY" python3 -c 'import json,os; print(json.dumps({"new_key": os.environ["NEW_KEY"]}))')
+          CODE=$(curl -sS -o response.json -w "%{http_code}" -X POST \
+            "https://sfgrwquitlnzlkyzashb.supabase.co/functions/v1/aether-api/internal/set-admin-key" \
+            -H "Content-Type: application/json" \
+            -H "X-Reset-Token: $RESET_TOKEN" \
+            --data "$BODY")
+          echo "HTTP $CODE"
+          cat response.json; echo
+          if [ "$CODE" != "200" ]; then
+            echo "Не удалось сменить ключ (HTTP $CODE). Проверьте, что ключ не короче 4 символов."
+            exit 1
+          fi
+          echo "Ключ админки обновлён. Подтверждение отправлено в Telegram."
