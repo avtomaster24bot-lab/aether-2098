@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js";
-import { SITE_PUBLIC_URL } from "./config.js";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261218e";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261218e";
 
 function esc(s) {
   return String(s ?? "")
@@ -9,11 +9,35 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+const RU_LAYOUT = "йцукенгшщзхъфывапролджэячсмитьбюё";
+const EN_LAYOUT = "qwertyuiop[]asdfghjkl;'zxcvbnm,." + String.fromCharCode(96);
+
+// Same normalization as the server: invisible chars, spaces, "Ключ:",
+// Russian keyboard layout, case-insensitive.
 function normalizeAdminKey(raw) {
-  return String(raw || "")
-    .replace(/^[\s\uFEFF]*(?:Ключ\s*:\s*)?/i, "")
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .trim();
+  let k = String(raw || "")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "")
+    .replace(/^[\s\u00A0]*(?:ключ\s*:?\s*)?/i, "")
+    .replace(/[\s\u00A0]+/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-");
+  if (/[а-яё]/i.test(k)) {
+    k = [...k].map((ch) => {
+      const i = RU_LAYOUT.indexOf(ch.toLowerCase());
+      if (i < 0) return ch;
+      const mm = EN_LAYOUT[i];
+      return ch !== ch.toLowerCase() ? mm.toUpperCase() : mm;
+    }).join("");
+  }
+  return k.toUpperCase();
+}
+
+function loginErrorText(err, typed) {
+  if (err && err.network) return "❌ Нет связи с сервером. Проверьте интернет (или отключите VPN/блокировщик) и нажмите «Войти» ещё раз.";
+  if (err && err.status === 401) {
+    const hasCyr = /[а-яё]/i.test(typed || "");
+    return "❌ Неверный ключ. Проверьте, что введён ключ AS77799" + (hasCyr ? " (в поле есть русские буквы — переключите клавиатуру на английскую)" : "") + ". Регистр и пробелы не важны.";
+  }
+  return "❌ Ошибка входа: " + ((err && err.message) || "неизвестная ошибка");
 }
 
 function slugify(s) {
@@ -66,8 +90,7 @@ export class AetherAdmin {
         this.adminKey = "";
         localStorage.removeItem("aether_admin_key");
         sessionStorage.removeItem("aether_admin_key");
-        this.onToast?.("Требуется повторный вход: " + err.message, true);
-        this._renderLogin();
+        this._renderLogin(err && err.status === 401 ? "Сохранённый вход устарел (ключ был изменён). Введите текущий ключ администратора." : loginErrorText(err, ""));
         return;
       }
     }
@@ -80,9 +103,9 @@ export class AetherAdmin {
     this._renderDashboard();
   }
 
-  _renderLogin() {
+  _renderLogin(initialMsg = "") {
     this.container.innerHTML = `
-      <div class="admin-shell" style="max-width:500px;margin:36px auto;">
+      <div class="admin-shell notranslate" translate="no" style="max-width:500px;margin:36px auto;">
         <div class="hero-kicker">ДОСТУП ВЛАДЕЛЬЦА // AETHER 2098</div>
         <h2 class="sec-title" style="margin-bottom:10px;">Панель управления</h2>
         <p class="sec-sub" style="margin-bottom:20px;">Вставьте ключ администратора (лишние пробелы убираются автоматически) для управления проектами, картинками, ссылками, альбомами, томами, загрузкой аудио/видео и заявками.</p>
@@ -90,7 +113,7 @@ export class AetherAdmin {
           <div class="form-row">
             <label>Ключ администратора</label>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input type="password" id="adminKeyInput" required placeholder="AETHER-2098-XXXX-XXXX-XXXX" autocomplete="current-password" style="flex:1;" />
+              <input type="password" id="adminKeyInput" name="aether_admin_key" required placeholder="Введите ключ" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="en" translate="no" class="notranslate" style="flex:1;" />
               <button type="button" class="btn-neon btn-sm btn-ghost" id="toggleKeyVisBtn" title="Показать или скрыть ключ">👁</button>
             </div>
           </div>
@@ -99,7 +122,8 @@ export class AetherAdmin {
             <span>Запомнить вход на этом устройстве</span>
           </label>
           <button type="submit" class="btn-neon btn-primary" id="adminLoginSubmit">Войти в админку</button>
-          <div class="form-status" id="adminLoginStatus"></div>
+          <div class="form-status ${initialMsg ? "err" : ""}" id="adminLoginStatus" role="alert" aria-live="polite">${esc(initialMsg)}</div>
+          <p class="sec-sub" style="margin-top:12px;font-size:0.8rem;">Регистр букв не важен. Если не пускает — нажмите 👁 и проверьте, что в поле именно ключ.</p>
         </form>
       </div>
     `;
@@ -113,6 +137,7 @@ export class AetherAdmin {
 
     this.container.querySelector("#adminLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const typed = inp.value;
       const key = normalizeAdminKey(inp.value);
       const st = this.container.querySelector("#adminLoginStatus");
       const btn = this.container.querySelector("#adminLoginSubmit");
@@ -136,8 +161,10 @@ export class AetherAdmin {
         await this.render(this.container);
       } catch (err) {
         st.className = "form-status err";
-        st.textContent = "Ошибка входа: " + err.message;
+        st.textContent = loginErrorText(err, typed);
         btn.disabled = false;
+        inp.focus();
+        inp.select();
       }
     });
   }
@@ -1045,6 +1072,11 @@ export class AetherAdmin {
           <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
           <div class="hero-kicker" style="margin-bottom:4px;">TELEGRAM ИНТЕГРАЦИЯ ${this.data.has_bot_token ? "· ✓ БОТ ПОДКЛЮЧЁН" : "· НЕ ПОДКЛЮЧЁН"}</div>
 
+          ${s.telegram_chat_id ? "" : `<div class="form-status err" style="margin-bottom:8px;">⚠️ Chat ID не указан: откройте @HermesAvtomaster24Bot в Telegram, нажмите «Запустить» (/start), затем нажмите «Найти мой Chat ID».</div>`}
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+            <button type="button" class="btn-neon btn-sm btn-ghost" id="tgFindChatBtn">🔎 Найти мой Chat ID</button>
+            <span class="sec-sub" style="font-size:0.8rem;">Сначала напишите боту @HermesAvtomaster24Bot команду /start</span>
+          </div>
           <div class="form-grid-3">
             <div class="form-row"><label>Ваш Telegram username (без @)</label><input type="text" name="telegram_username" value="${esc(s.telegram_username || "GrifRift555")}" /></div>
             <div class="form-row"><label>Ваш Telegram Chat ID (для заявок)</label><input type="text" name="telegram_chat_id" value="${esc(s.telegram_chat_id || "")}" placeholder="например 123456789" /></div>
@@ -1055,7 +1087,7 @@ export class AetherAdmin {
             <input type="password" name="telegram_bot_token" placeholder="${this.data.has_bot_token ? "•••••••••• (сохранён на сервере)" : "123456:ABC-DEF..."}" autocomplete="new-password" />
           </div>
           <div class="form-row">
-            <label>Сменить ключ администратора (необязательно, мин. 8 символов)</label>
+            <label>Сменить ключ администратора (необязательно, мин. 4 символа; регистр не важен)</label>
             <input type="password" name="new_admin_key" placeholder="Оставьте пустым, если не меняете" autocomplete="new-password" />
           </div>
 
@@ -1102,6 +1134,23 @@ export class AetherAdmin {
         this.onToast?.("Настройки сохранены");
         await this.reload();
       } catch (err) { st.className = "form-status err"; st.textContent = err.message; }
+    });
+
+    el.querySelector("#tgFindChatBtn")?.addEventListener("click", async () => {
+      st.className = "form-status";
+      st.textContent = "Ищу ваш Chat ID...";
+      try {
+        const res = await adminFetch("/admin/telegram-find-chat", this.adminKey, { method: "POST", body: {} });
+        form.telegram_chat_id.value = res.chat_id;
+        st.className = "form-status ok";
+        st.textContent = "Chat ID найден и сохранён: " + res.chat_id + (res.chat?.username ? " (@" + res.chat.username + ")" : "") + ". Нажмите «Отправить тест в Telegram».";
+      } catch (err) {
+        st.className = "form-status err";
+        const msg = err.message || "";
+        st.textContent = msg === "no_messages" ? "Сообщений боту пока нет. Откройте @HermesAvtomaster24Bot, нажмите «Запустить» (/start) и снова нажмите «Найти мой Chat ID»."
+          : msg === "webhook" ? "На боте установлен webhook другого сервиса — впишите Chat ID вручную."
+          : msg;
+      }
     });
 
     el.querySelector("#tgTestBtn").addEventListener("click", async () => {

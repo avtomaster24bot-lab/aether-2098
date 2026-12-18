@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY, API_BASE } from "./config.js";
+import { SUPABASE_URL, SUPABASE_KEY, API_BASE } from "./config.js?v=20261218e";
 
 async function restGet(table, query = "") {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${query}`;
@@ -64,17 +64,36 @@ export async function sendTrackEvent(trackId, event) {
   }
 }
 
+function b64utf8(str) {
+  const bytes = new TextEncoder().encode(String(str || ""));
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
 export async function adminFetch(path, adminKey, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
     method: options.method || "GET",
     headers: {
       "Content-Type": "application/json",
-      "X-Admin-Key": adminKey,
+      // base64(UTF-8): safe for any keyboard layout / characters
+      "X-Admin-Key-B64": b64utf8(adminKey),
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
+  } catch (netErr) {
+    const e = new Error("Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.");
+    e.network = true;
+    throw e;
+  }
   const data = await res.json().catch(() => ({ ok: false, error: "Invalid JSON" }));
-  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok || !data.ok) {
+    const e = new Error(data.error || `HTTP ${res.status}`);
+    e.status = res.status;
+    throw e;
+  }
   return data;
 }
 
