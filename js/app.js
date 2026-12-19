@@ -1,8 +1,8 @@
-import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261219b";
-import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261219b";
-import { FirefliesCanvas } from "./fireflies.js?v=20261219b";
-import { AetherVoiceAI } from "./voice-ai.js?v=20261219b";
-import { AetherAdmin } from "./admin.js?v=20261219b";
+import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261219c";
+import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261219c";
+import { FirefliesCanvas } from "./fireflies.js?v=20261219c";
+import { AetherVoiceAI } from "./voice-ai.js?v=20261219c";
+import { AetherAdmin } from "./admin.js?v=20261219c";
 
 function esc(s) {
   return String(s ?? "")

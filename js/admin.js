@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js?v=20261219b";
-import { SITE_PUBLIC_URL } from "./config.js?v=20261219b";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261219c";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261219c";
 
 function esc(s) {
   return String(s ?? "")
