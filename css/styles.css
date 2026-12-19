@@ -731,3 +731,55 @@ button, input, textarea, select { font-family: inherit; color: inherit; }
 }
 .admin-filter-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .admin-filter-pills .btn-neon.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* ===== Track expandable cards (Паспорт / Практика) ===== */
+.track-item { display: flex; flex-direction: column; }
+.track-name { overflow-wrap: anywhere; word-break: break-word; white-space: normal; line-height: 1.35; }
+.track-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.track-toggle {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  font-size: 0.78rem; font-weight: 600; line-height: 1.3; text-align: left;
+  color: #f5dbb0; background: rgba(232, 192, 136, 0.08);
+  border: 1px solid rgba(232, 192, 136, 0.35);
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.track-toggle span:nth-child(2) { overflow-wrap: anywhere; }
+.track-toggle:hover { background: rgba(232, 192, 136, 0.16); border-color: var(--accent); }
+.track-toggle.tt-action { color: #d9f3ea; background: rgba(94, 196, 160, 0.08); border-color: rgba(120, 214, 180, 0.38); }
+.track-toggle.tt-action:hover { background: rgba(94, 196, 160, 0.16); border-color: rgba(120, 214, 180, 0.8); }
+.track-toggle.open { box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 28%, transparent); border-color: var(--accent); }
+.track-toggle.tt-action.open { border-color: rgba(120, 214, 180, 0.9); box-shadow: 0 0 14px rgba(94, 196, 160, 0.25); }
+.tt-chev { display: inline-block; transition: transform 0.3s ease; font-size: 0.8rem; opacity: 0.85; }
+.track-toggle.open .tt-chev { transform: rotate(180deg); }
+.track-panel {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 0.35s ease, opacity 0.3s ease, margin-top 0.35s ease;
+  margin-top: 0;
+}
+.track-panel.open { grid-template-rows: 1fr; opacity: 1; margin-top: 6px; }
+.track-panel-inner { overflow: hidden; min-height: 0; }
+.track-card {
+  margin: 0 0 2px 58px; padding: 14px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(40, 28, 18, 0.92), rgba(24, 17, 11, 0.9));
+  border: 1px solid rgba(232, 192, 136, 0.32);
+  box-shadow: inset 0 0 24px rgba(232, 192, 136, 0.04);
+  font-size: 0.9rem; line-height: 1.55; color: #f1e6d6;
+}
+.track-card-action { border-color: rgba(120, 214, 180, 0.34); background: linear-gradient(135deg, rgba(22, 36, 31, 0.9), rgba(20, 17, 12, 0.9)); }
+.track-card-head {
+  font-family: var(--font-display); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 8px;
+}
+.track-card-action .track-card-head { color: #8fe0c2; }
+.tc-line { overflow-wrap: anywhere; }
+.tc-key { font-weight: 700; color: #e8c088; }
+.tc-val { color: #f4ebdf; }
+.tc-practice { margin-top: 2px; padding: 8px 10px; border-left: 3px solid rgba(120, 214, 180, 0.8); background: rgba(94, 196, 160, 0.07); border-radius: 0 10px 10px 0; }
+.tc-practice .tc-key { color: #8fe0c2; }
+.tc-question { margin-top: 6px; padding: 8px 10px; border-left: 3px solid rgba(232, 192, 136, 0.85); background: rgba(232, 192, 136, 0.07); border-radius: 0 10px 10px 0; }
+.tc-gap { height: 8px; }
+@media (max-width: 680px) {
+  .track-card { margin-left: 0; padding: 12px 13px; font-size: 0.87rem; }
+  .track-toggle { font-size: 0.76rem; padding: 5px 10px; }
+}

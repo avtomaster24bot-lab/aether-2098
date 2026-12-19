@@ -1,8 +1,8 @@
-import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261218g";
-import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261218g";
-import { FirefliesCanvas } from "./fireflies.js?v=20261218g";
-import { AetherVoiceAI } from "./voice-ai.js?v=20261218g";
-import { AetherAdmin } from "./admin.js?v=20261218g";
+import { fetchPublicData, submitPublicRequest, sendTrackEvent } from "./api.js?v=20261219a";
+import { AetherAudioEngine, AMBIENT_SOUNDS } from "./audio-engine.js?v=20261219a";
+import { FirefliesCanvas } from "./fireflies.js?v=20261219a";
+import { AetherVoiceAI } from "./voice-ai.js?v=20261219a";
+import { AetherAdmin } from "./admin.js?v=20261219a";
 
 function esc(s) {
   return String(s ?? "")
@@ -601,12 +601,43 @@ document.getElementById("requestForm").addEventListener("submit", async (e) => {
 });
 
 // ==================== VIEWS RENDERING ====================
+const openTrackPanels = new Set();
+
+function formatCardText(text, kind) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  return lines.map((line) => {
+    const raw = line.trim();
+    if (!raw) return `<div class="tc-gap"></div>`;
+    const m = raw.match(/^([^:]{1,32}):\s*(.*)$/);
+    if (!m) return `<div class="tc-line tc-plain">${esc(raw)}</div>`;
+    const key = m[1].trim();
+    const low = key.toLowerCase();
+    const extra = kind === "action" && (low.startsWith("практика") ? " tc-practice" : low.startsWith("вопрос") ? " tc-question" : "");
+    return `<div class="tc-line${extra}"><span class="tc-key">${esc(key)}:</span>${m[2] ? ` <span class="tc-val">${esc(m[2])}</span>` : ""}</div>`;
+  }).join("");
+}
+
 function renderTrackRow(tr) {
   const book = isBook(projectOfTrack(tr));
   const isPlaying = state.currentTrack?.id === tr.id && !audioEl.paused;
   const isFav = state.favorites.has(tr.id);
   const hasMedia = Boolean(tr.audio_url || tr.video_url);
+  const detailsText = String(tr.details_text || "").trim();
+  const actionText = String(tr.action_text || "").trim();
+  const detailsLabel = String(tr.details_label || "").trim() || "Паспорт";
+  const actionLabel = String(tr.action_label || "").trim() || "Описание";
+  const dOpen = openTrackPanels.has(tr.id + ":details");
+  const aOpen = openTrackPanels.has(tr.id + ":action");
+  const toggles = (detailsText || actionText) ? `
+      <div class="track-toggles">
+        ${detailsText ? `<button type="button" class="track-toggle tt-details ${dOpen ? "open" : ""}" data-toggle-panel="details" data-toggle-id="${tr.id}" aria-expanded="${dOpen}"><span class="tt-ico">📋</span><span>${esc(detailsLabel)}</span><span class="tt-chev">▾</span></button>` : ""}
+        ${actionText ? `<button type="button" class="track-toggle tt-action ${aOpen ? "open" : ""}" data-toggle-panel="action" data-toggle-id="${tr.id}" aria-expanded="${aOpen}"><span class="tt-ico">✨</span><span>${esc(actionLabel)}</span><span class="tt-chev">▾</span></button>` : ""}
+      </div>` : "";
+  const panels = (detailsText || actionText) ? `
+      ${detailsText ? `<div class="track-panel tp-details ${dOpen ? "open" : ""}" data-panel="details" data-panel-id="${tr.id}"><div class="track-panel-inner"><div class="track-card"><div class="track-card-head">📋 ${esc(detailsLabel)}</div>${formatCardText(detailsText, "details")}</div></div></div>` : ""}
+      ${actionText ? `<div class="track-panel tp-action ${aOpen ? "open" : ""}" data-panel="action" data-panel-id="${tr.id}"><div class="track-panel-inner"><div class="track-card track-card-action"><div class="track-card-head">✨ ${esc(actionLabel)}</div>${formatCardText(actionText, "action")}</div></div></div>` : ""}` : "";
   return `
+  <div class="track-item" data-track-item="${tr.id}">
     <div class="track-row ${state.currentTrack?.id === tr.id ? "playing" : ""}" data-track-id="${tr.id}">
       <button class="track-play-btn" data-play-id="${tr.id}" title="${hasMedia ? "Слушать" : "MP3 пока не загружен"}" style="${hasMedia ? "" : "opacity:0.45;"}">${isPlaying ? "⏸" : "▶"}</button>
       <div class="track-main">
@@ -621,6 +652,7 @@ function renderTrackRow(tr) {
           ${tr.duration_sec ? `<span>${fmtTime(tr.duration_sec)}</span>` : ""}
           <span>▶ ${tr.plays_count || 0}</span>
         </div>
+        ${toggles}
       </div>
       <div class="track-actions">
         <button class="icon-btn fav-btn ${isFav ? "active" : ""}" data-fav-id="${tr.id}" title="В избранное">${isFav ? "♥" : "♡"}</button>
@@ -629,6 +661,8 @@ function renderTrackRow(tr) {
         <button class="dl-price-btn" data-dl-id="${tr.id}">⬇ ${book ? "Скачать главу" : "Скачать"} · ${esc(tr.price_label || "3$")}</button>
       </div>
     </div>
+    ${panels}
+  </div>
   `;
 }
 
@@ -645,6 +679,19 @@ function bindTrackRowEvents(container, customQueue = null) {
   container.querySelectorAll("[data-share-id]").forEach((b) => b.addEventListener("click", () => {
     const url = `${location.origin}${location.pathname}#track/${b.dataset.shareId}`;
     navigator.clipboard?.writeText(url).then(() => showToast("Ссылка на трек скопирована!")).catch(() => showToast(url));
+  }));
+  container.querySelectorAll("[data-toggle-panel]").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const key = b.dataset.toggleId + ":" + b.dataset.togglePanel;
+    const open = !openTrackPanels.has(key);
+    if (open) openTrackPanels.add(key); else openTrackPanels.delete(key);
+    b.classList.toggle("open", open);
+    b.setAttribute("aria-expanded", String(open));
+    const item = b.closest(".track-item");
+    item?.querySelectorAll(".track-panel").forEach((p) => {
+      if (p.dataset.panel === b.dataset.togglePanel && p.dataset.panelId === b.dataset.toggleId) p.classList.toggle("open", open);
+    });
   }));
   container.querySelectorAll("[data-dl-id]").forEach((b) => b.addEventListener("click", () => {
     const tr = state.tracks.find((x) => x.id === b.dataset.dlId);

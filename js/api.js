@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY, API_BASE } from "./config.js?v=20261218g";
+import { SUPABASE_URL, SUPABASE_KEY, API_BASE } from "./config.js?v=20261219a";
 
 async function restGet(table, query = "") {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${query}`;

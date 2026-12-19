@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js?v=20261218g";
-import { SITE_PUBLIC_URL } from "./config.js?v=20261218g";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261219a";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261219a";
 
 function esc(s) {
   return String(s ?? "")
@@ -702,6 +702,18 @@ export class AetherAdmin {
                 <div class="form-row"><label>Превью (сек)</label><input type="number" name="preview_duration_sec" value="${t?.preview_duration_sec ?? 30}" /></div>
               </div>
               <div class="form-row"><label>Текст песни / история</label><textarea name="lyrics" rows="3">${esc(t?.lyrics || "")}</textarea></div>
+              <div class="admin-track-cards" style="border:1px dashed rgba(232,192,136,0.4);border-radius:12px;padding:12px;margin:6px 0 10px;">
+                <div style="font-weight:700;margin-bottom:8px;">📋 Карточка трека и доп. кнопка (раскрываются под треком на сайте)</div>
+                <div class="form-row"><label>Название кнопки карточки (напр. «Паспорт трека» / «Подробнее»)</label><input type="text" name="details_label" maxlength="60" value="${esc(t?.details_label || "")}" placeholder="Паспорт" /></div>
+                <div class="form-row"><label>Карточка трека (Номер, Том, Название, Идея, Источник, Тип...)</label><textarea name="details_text" rows="6" placeholder="Номер: I-01
+Том: I. Сон машины
+Название: Машина
+Идея: ...">${esc(t?.details_text || "")}</textarea><small style="color:var(--muted);">Каждая строка «Ключ: Значение» — ключ выделяется. Пусто = кнопка не показывается.</small></div>
+                <div class="form-row"><label>Название доп. кнопки (напр. «Практика» / «Описание»)</label><input type="text" name="action_label" maxlength="60" value="${esc(t?.action_label || "")}" placeholder="Описание" /></div>
+                <div class="form-row"><label>Текст доп. кнопки (Практика, Вопрос, описание...)</label><textarea name="action_text" rows="6" placeholder="Практика: ...
+
+Вопрос: ...">${esc(t?.action_text || "")}</textarea><small style="color:var(--muted);">Пусто = доп. кнопка не показывается.</small></div>
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button type="submit" class="btn-neon btn-primary">${t ? "Сохранить трек" : "Добавить трек"}</button>
                 ${t ? `<button type="button" class="btn-neon btn-ghost" id="trCancelBtn">Отмена</button>` : ""}
@@ -836,6 +848,10 @@ export class AetherAdmin {
         frequency_tag: fd.get("frequency_tag").toString().trim(),
         preview_duration_sec: Number(fd.get("preview_duration_sec")) || 30,
         lyrics: fd.get("lyrics").toString(),
+        details_label: (fd.get("details_label") || "").toString().trim() || null,
+        details_text: (fd.get("details_text") || "").toString().trim() || null,
+        action_label: (fd.get("action_label") || "").toString().trim() || null,
+        action_text: (fd.get("action_text") || "").toString().trim() || null,
         is_published: true,
       };
       try {
