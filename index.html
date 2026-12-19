@@ -7,10 +7,18 @@
   <title>AETHER // 2098 — Тёплая Звуковая Вселенная</title>
   <meta name="description" content="Авторская аудио- и видеоплатформа 2098: проекты, многотомные альбомы, живые звуки природы и глюкофоны, визуализатор и персональные песни на заказ." />
   <meta name="theme-color" content="#110c08" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AETHER 2098" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="shortcut icon" href="./favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261219a" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261219b" />
 </head>
 <body>
   <!-- Warm 2098 Dune/Bronze Backdrop -->
@@ -26,21 +34,21 @@
   <header class="hud-header">
     <div class="hud-left">
       <a href="#home" class="brand-logo" id="brandLogo">
-        <span class="brand-pulse"></span>
+        <img src="./favicon.svg" alt="" class="brand-icon" width="24" height="24" />
         <span class="brand-text" id="siteNameEl">AETHER // 2098</span>
       </a>
       <nav class="hud-nav" id="hudNav">
         <a href="#home" class="nav-pill active" data-nav="home">🎵 Проекты</a>
         <a href="#audiobooks" class="nav-pill" data-nav="audiobooks">📚 Аудиокниги</a>
         <a href="#orders" class="nav-pill nav-pill-accent" data-nav="orders">✨ Заказать трек / альбом</a>
-        <a href="#favorites" class="nav-pill" data-nav="favorites">♥ Избранное <span class="badge-count" id="favCountBadge">0</span></a>
+        <a href="#favorites" class="nav-pill" data-nav="favorites">❤️ Избранное <span class="badge-count" id="favCountBadge">0</span></a>
       </nav>
     </div>
 
     <div class="hud-right">
       <div class="search-box">
         <span class="search-icon">⌕</span>
-        <input type="search" id="globalSearchInput" placeholder="Поиск треков, альбомов..." autocomplete="off" />
+        <input type="search" id="globalSearchInput" placeholder="Поиск треков, книг, идей..." autocomplete="off" />
       </div>
 
       <button class="hud-btn voice-toggle-btn" id="voiceToggleBtn" title="Включить или отключить голосовые ответы">
@@ -51,6 +59,11 @@
       <button class="hud-btn mic-btn" id="voiceMicBtn" title="Голосовая команда (микрофон)">
         <span>🎤</span>
         <span class="hide-sm">Команда</span>
+      </button>
+
+      <button type="button" class="hud-btn install-btn" id="installAppBtn" title="Установить приложение на телефон или компьютер">
+        <span>📲</span>
+        <span id="installAppLabel">Установить на телефон</span>
       </button>
 
       <a href="#admin" class="hud-btn admin-btn" id="topAdminBtn" data-nav="admin" title="Панель администратора">
@@ -147,6 +160,7 @@
               <button type="button" class="dsp-pill" id="ambientResetBtn">Сбросить всё</button>
             </div>
           </div>
+          <div class="ambient-presets-bar" id="ambientPresetsBar"></div>
           <div class="ambient-grid" id="ambientGrid"></div>
         </div>
       </div>
@@ -264,9 +278,49 @@
     </div>
   </footer>
 
+  <!-- PWA Install Modal -->
+  <div class="modal-backdrop hidden" id="installModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">ПРИЛОЖЕНИЕ AETHER // 2098</span>
+          <h3>📲 Установить на телефон</h3>
+        </div>
+        <button type="button" class="icon-btn" id="installModalClose">✕</button>
+      </div>
+      <div class="install-modal-body" id="installModalBody"></div>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button type="button" class="btn-neon btn-primary hidden" id="installModalNativeBtn">📲 Установить сейчас</button>
+        <button type="button" class="btn-neon btn-ghost" id="installModalOkBtn">Понятно</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Limit Modal -->
+  <div class="modal-backdrop hidden" id="previewEndModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-kicker">ОЗНАКОМИТЕЛЬНЫЙ ФРАГМЕНТ</span>
+          <h3>⏱ Ознакомительный фрагмент завершён</h3>
+        </div>
+        <button type="button" class="icon-btn" id="previewModalClose">✕</button>
+      </div>
+      <div class="modal-item-box" id="previewModalInfo"></div>
+      <p style="font-size:0.88rem;color:var(--muted);line-height:1.5;margin:10px 0 16px;">
+        Чтобы слушать полную версию и получить файл насовсем, оставьте заявку или предложите свою цену — ссылка придёт вам лично в Telegram.
+      </p>
+      <div class="modal-actions" style="flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn-neon btn-primary" id="previewBuyTrackBtn">💎 Купить трек / Своя цена</button>
+        <button type="button" class="btn-neon btn-gold-link hidden" id="previewBuyAlbumBtn">💿 Купить альбом</button>
+        <button type="button" class="btn-neon btn-ghost" id="previewReplayBtn">🔁 Повторить фрагмент</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div class="toast-stack" id="toastStack"></div>
 
-  <script type="module" src="./js/app.js?v=20261219a"></script>
+  <script type="module" src="./js/app.js?v=20261219b"></script>
 </body>
 </html>

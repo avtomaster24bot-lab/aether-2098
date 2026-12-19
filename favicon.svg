@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#281c12"/>
+      <stop offset="55%" stop-color="#17100a"/>
+      <stop offset="100%" stop-color="#0d0906"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f5dbb0" stop-opacity="0.32"/>
+      <stop offset="65%" stop-color="#d69b54" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#d69b54" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff0d4"/>
+      <stop offset="48%" stop-color="#e8c088"/>
+      <stop offset="100%" stop-color="#b87333"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5dbb0" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#d69b54" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#f5dbb0" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="54" fill="url(#glow)"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#ring)" stroke-width="2.4"/>
+  <circle cx="64" cy="64" r="39" fill="none" stroke="#e8c088" stroke-opacity="0.24" stroke-width="1.2" stroke-dasharray="4 5"/>
+  <!-- 5-bar warm gold soundwave -->
+  <rect x="34" y="54" width="7" height="20" rx="3.5" fill="url(#gold)" opacity="0.85"/>
+  <rect x="47" y="42" width="8" height="44" rx="4" fill="url(#gold)"/>
+  <rect x="60" y="30" width="8" height="68" rx="4" fill="url(#gold)"/>
+  <rect x="73" y="42" width="8" height="44" rx="4" fill="url(#gold)"/>
+  <rect x="87" y="54" width="7" height="20" rx="3.5" fill="url(#gold)" opacity="0.85"/>
+  <!-- Firefly starlight sparks -->
+  <circle cx="94" cy="34" r="4.2" fill="#fff2d6"/>
+  <circle cx="94" cy="34" r="8" fill="#e8c088" opacity="0.28"/>
+  <circle cx="35" cy="92" r="2.4" fill="#f5dbb0" opacity="0.85"/>
+  <circle cx="88" cy="95" r="2" fill="#d69b54" opacity="0.7"/>
+</svg>

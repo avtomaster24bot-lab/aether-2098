@@ -1,5 +1,5 @@
-import { adminFetch, adminUploadFile } from "./api.js?v=20261219a";
-import { SITE_PUBLIC_URL } from "./config.js?v=20261219a";
+import { adminFetch, adminUploadFile } from "./api.js?v=20261219b";
+import { SITE_PUBLIC_URL } from "./config.js?v=20261219b";
 
 function esc(s) {
   return String(s ?? "")
@@ -699,7 +699,7 @@ export class AetherAdmin {
               <div class="form-grid-3">
                 <div class="form-row"><label>💲 Цена трека ($)</label><input type="text" name="price_label" value="${esc(t?.price_label || "3$")}" placeholder="3$" /></div>
                 <div class="form-row"><label>Частота / Тег</label><input type="text" name="frequency_tag" value="${esc(t?.frequency_tag || "")}" /></div>
-                <div class="form-row"><label>Превью (сек)</label><input type="number" name="preview_duration_sec" value="${t?.preview_duration_sec ?? 30}" /></div>
+                <div class="form-row"><label>Режим превью (секунд, 0 или пусто — полностью бесплатно)</label><input type="number" name="preview_seconds" min="0" value="${t?.preview_seconds > 0 ? t.preview_seconds : ""}" placeholder="0 (бесплатно)" /></div>
               </div>
               <div class="form-row"><label>Текст песни / история</label><textarea name="lyrics" rows="3">${esc(t?.lyrics || "")}</textarea></div>
               <div class="admin-track-cards" style="border:1px dashed rgba(232,192,136,0.4);border-radius:12px;padding:12px;margin:6px 0 10px;">
@@ -846,7 +846,7 @@ export class AetherAdmin {
         video_url: fd.get("video_url").toString().trim(),
         price_label: fd.get("price_label").toString().trim() || "3$",
         frequency_tag: fd.get("frequency_tag").toString().trim(),
-        preview_duration_sec: Number(fd.get("preview_duration_sec")) || 30,
+        preview_seconds: (() => { const n = Math.floor(Number(fd.get("preview_seconds"))); return Number.isFinite(n) && n > 0 ? n : null; })(),
         lyrics: fd.get("lyrics").toString(),
         details_label: (fd.get("details_label") || "").toString().trim() || null,
         details_text: (fd.get("details_text") || "").toString().trim() || null,

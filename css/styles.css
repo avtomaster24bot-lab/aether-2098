@@ -783,3 +783,159 @@ button, input, textarea, select { font-family: inherit; color: inherit; }
   .track-card { margin-left: 0; padding: 12px 13px; font-size: 0.87rem; }
   .track-toggle { font-size: 0.76rem; padding: 5px 10px; }
 }
+
+/* ===== PWA Icon, Install Button & Install Modal ===== */
+.brand-icon {
+  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(232, 192, 136, 0.35);
+}
+.install-btn {
+  border-color: rgba(232, 192, 136, 0.45) !important;
+  background: linear-gradient(135deg, rgba(232, 192, 136, 0.16), rgba(184, 115, 51, 0.12)) !important;
+  color: #f5dbb0 !important;
+}
+.install-btn:hover {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 16px rgba(232, 192, 136, 0.25);
+}
+.install-btn.installed {
+  border-color: rgba(120, 214, 180, 0.4) !important;
+  background: rgba(94, 196, 160, 0.1) !important;
+  color: #8fe0c2 !important;
+  cursor: default;
+}
+.install-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.install-step {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(232, 192, 136, 0.06); border: 1px solid rgba(232, 192, 136, 0.2);
+  font-size: 0.86rem; line-height: 1.45; color: #f1e6d6;
+}
+.install-step-num {
+  width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #160f08; font-weight: 800; font-size: 0.78rem;
+}
+.install-section-title {
+  font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.04em;
+  color: var(--accent); text-transform: uppercase; margin: 14px 0 6px;
+}
+
+/* ===== Interactive Practice Panel (Checkmark + Personal Note) ===== */
+.tt-done-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+  background: linear-gradient(135deg, #f5dbb0, #d69b54); color: #160f08;
+}
+.track-toggle.tt-action.done {
+  border-color: rgba(232, 192, 136, 0.72);
+  background: linear-gradient(135deg, rgba(232, 192, 136, 0.16), rgba(94, 196, 160, 0.12));
+}
+.practice-interactive {
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px dashed rgba(232, 192, 136, 0.25);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.practice-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.practice-done-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 13px; border-radius: 999px; cursor: pointer;
+  font-size: 0.8rem; font-weight: 600;
+  background: rgba(245, 219, 176, 0.07); color: #e8dccb;
+  border: 1px solid rgba(232, 192, 136, 0.35);
+  transition: all 0.2s;
+}
+.practice-done-btn:hover { border-color: var(--accent); background: rgba(232, 192, 136, 0.15); }
+.practice-done-btn.checked {
+  background: linear-gradient(135deg, #f0c98d, #c8863d);
+  color: #160f08; border-color: transparent;
+  box-shadow: 0 0 18px rgba(232, 192, 136, 0.38);
+}
+.practice-saved-badge {
+  font-family: var(--font-mono); font-size: 0.72rem; color: #8fe0c2;
+  opacity: 0; transition: opacity 0.25s;
+}
+.practice-saved-badge.show { opacity: 1; }
+.practice-note-label {
+  display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px;
+}
+.practice-note {
+  width: 100%; min-height: 62px; resize: vertical;
+  padding: 9px 11px; border-radius: 10px;
+  background: rgba(14, 10, 7, 0.72); color: #f4ebdf;
+  border: 1px solid rgba(232, 192, 136, 0.25);
+  font-family: inherit; font-size: 0.85rem; line-height: 1.45;
+}
+.practice-note:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232, 192, 136, 0.15); }
+
+/* ===== Direct Track Share Highlight ===== */
+@keyframes trackHighlightPulse {
+  0% { box-shadow: 0 0 0 0 rgba(232, 192, 136, 0.65); border-color: #f5dbb0; }
+  50% { box-shadow: 0 0 28px 4px rgba(232, 192, 136, 0.42); border-color: #f5dbb0; }
+  100% { box-shadow: 0 0 16px 0 rgba(232, 192, 136, 0.18); border-color: var(--accent); }
+}
+.track-row.track-highlight {
+  border-color: #f5dbb0 !important;
+  background: linear-gradient(90deg, rgba(232, 192, 136, 0.2), rgba(34, 23, 15, 0.92)) !important;
+  animation: trackHighlightPulse 1.6s ease-out 2;
+}
+
+/* ===== Preview Pill & Search Context ===== */
+.track-preview-pill {
+  font-family: var(--font-mono); font-size: 0.68rem; padding: 2px 8px; border-radius: 999px;
+  background: rgba(232, 192, 136, 0.16); border: 1px solid rgba(232, 192, 136, 0.45);
+  color: #f5dbb0;
+}
+.search-context-badge {
+  font-size: 0.72rem; color: var(--accent); opacity: 0.9;
+}
+
+/* ===== Atmosphere Presets Bar ===== */
+.ambient-presets-bar {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-bottom: 14px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(232, 192, 136, 0.05); border: 1px solid rgba(232, 192, 136, 0.22);
+}
+.amb-presets-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.amb-preset-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  font-size: 0.8rem; font-weight: 600;
+  background: rgba(28, 20, 14, 0.88); color: #f5dbb0;
+  border: 1px solid rgba(232, 192, 136, 0.34);
+  transition: all 0.2s;
+}
+.amb-preset-btn:hover, .amb-preset-btn.active {
+  background: rgba(232, 192, 136, 0.2); border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(232, 192, 136, 0.22);
+}
+.amb-preset-save-btn {
+  background: rgba(94, 196, 160, 0.12); color: #8fe0c2;
+  border-color: rgba(120, 214, 180, 0.4);
+}
+.amb-preset-custom {
+  display: inline-flex; align-items: center; border-radius: 999px;
+  background: rgba(42, 30, 20, 0.9); border: 1px solid rgba(232, 192, 136, 0.35);
+  overflow: hidden;
+}
+.amb-preset-custom .amb-preset-btn { border: none; background: transparent; border-radius: 0; }
+.amb-preset-del {
+  background: transparent; border: none; border-left: 1px solid rgba(232, 192, 136, 0.2);
+  color: var(--muted); cursor: pointer; padding: 6px 9px; font-size: 0.78rem;
+}
+.amb-preset-del:hover { color: #ff8e8e; background: rgba(255, 90, 90, 0.12); }
+.amb-save-form {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  padding-top: 8px; border-top: 1px dashed rgba(232, 192, 136, 0.2);
+}
+.amb-save-form input {
+  flex: 1; min-width: 160px; padding: 7px 11px; border-radius: 10px;
+  background: rgba(14, 10, 7, 0.75); border: 1px solid rgba(232, 192, 136, 0.3);
+  color: #f4ebdf; font-size: 0.84rem;
+}
+@media (max-width: 680px) {
+  .install-btn { padding: 6px 10px; font-size: 0.76rem; }
+  .hud-right { gap: 6px; }
+}

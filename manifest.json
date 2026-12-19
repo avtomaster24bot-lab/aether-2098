@@ -1,0 +1,32 @@
+{
+  "name": "AETHER // 2098 — Музыка и Аудиокниги",
+  "short_name": "AETHER 2098",
+  "description": "Авторская аудио- и видеоплатформа: музыкальные проекты, аудиокниги, живые звуки природы и глюкофоны.",
+  "start_url": "/aether-2098/",
+  "scope": "/aether-2098/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#110c08",
+  "theme_color": "#110c08",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
